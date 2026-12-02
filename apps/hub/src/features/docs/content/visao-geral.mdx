@@ -1,0 +1,53 @@
+import { EcosystemDiagram } from "../diagrams/EcosystemDiagram.tsx";
+
+O **SondoHub** é o portal central de identidade, launcher de aplicativos (`▦`) e assistente de IA da Sondotécnica. Em vez de cada sistema manter usuários, senhas e modelos de IA separados, o SondoHub centraliza acesso e conversa com cada app filho por **3 contratos bem definidos**.
+
+<EcosystemDiagram />
+
+## Os 3 canais de integração
+
+| Canal | Direção | Credencial | Para que serve |
+| :--- | :--- | :--- | :--- |
+| **1. SSO (Login)** | Navegador → Hub → App | Cookie opaco → JWT `RS256` (10 min) | Entrar no app com 1 clique pelo botão **Entrar com SondoHub** ou pelo widget `▦`. |
+| **2. Sync de Usuários** | API do Hub → API do App | Header `X-Api-Key` | Quando o Master libera, altera o nível ou revoga acesso no painel, o app é atualizado na hora. |
+| **3. MCP HTTP Federado** | Assistente do Hub → API do App | Header `X-Api-Key` + `X-Hub-User-Id` | O Assistente de voz/chat do Hub consulta dados reais do app filho **sem o app precisar de IA**. |
+
+## Por onde começar?
+
+Siga a trilha prática abaixo na ordem — ela separa exatamente o que muda no repositório do **SondoHub** e o que muda no repositório do **app que será integrado**.
+
+<DocCards>
+  <DocCard
+    to="/docs/integracao-sondohub"
+    title="1. Modificações no SondoHub"
+    badge="Parte 1"
+    description="Cadastrar o app no catálogo, liberar Origin/CORS, definir níveis e (se precisar) plugar o client de sincronização."
+  />
+  <DocCard
+    to="/docs/integracao-app"
+    title="2. Modificações no App Integrado"
+    badge="Parte 2"
+    description="Instalar os pacotes @sondohub/*, validar o JWT RS256 no backend e colocar o botão Entrar com SondoHub + widget ▦ no front."
+  />
+  <DocCard
+    to="/docs/mcp-federado"
+    title="3. Integração MCP HTTP Federado"
+    badge="Zero-AI"
+    description="Expor 1 rota HTTP (POST /sondohub/assistant/query) para o Assistente do Hub responder sobre dados do seu app."
+  />
+  <DocCard
+    to="/docs/autenticacao-sso"
+    title="Como funciona o SSO e os Pacotes"
+    description="Entenda o fluxo RS256 + JWKS e a arquitetura de @sondohub/contracts, @sondohub/client e @sondohub/server."
+  />
+</DocCards>
+
+## Pré-requisitos obrigatórios
+
+<Callout variant="warning" title="Mesmo domínio raiz em produção">
+  O frontend do app integrado **precisa** rodar em um subdomínio de `*.sondotecnica.com` com `HTTPS` (ex.: `meuapp.sondotecnica.com`). Em outro domínio, o navegador não envia o cookie de sessão do Hub e o fluxo de SSO entra em loop.
+</Callout>
+
+- **Backend:** Node 24+ e TypeScript 5.8+ (o pacote `@sondohub/server` é ESM).
+- **Porta fixa em dev:** cada app precisa de uma porta exclusiva no `vite.config.ts` (`strictPort: true`), pois a `origin` na tabela `applications` é `UNIQUE`.
+- **GitHub Packages:** acesso de leitura à organização `@sondohub` (ou `link:` local apontando para o monorepo durante desenvolvimento).

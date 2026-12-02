@@ -1,0 +1,313 @@
+Esta é a **Parte 2** da trilha de integração: exatamente o que você precisa instalar e modificar **no repositório do aplicativo que está sendo integrado** (backend + frontend).
+
+## 1. Instalar os pacotes `@sondohub/*`
+
+Os pacotes são publicados no **GitHub Packages** sob o escopo `@sondohub`. Crie (e versione) um arquivo `.npmrc` na raiz do backend e do frontend do seu app:
+
+```ini
+@sondohub:registry=https://npm.pkg.github.com
+```
+
+<Callout variant="danger" title="Nunca commite o token no .npmrc do projeto">
+  Configure o token de leitura localmente via `pnpm config set //npm.pkg.github.com/:_authToken <SEU_TOKEN>` (ou via secret `SONDOHUB_PACKAGES_TOKEN` no CI/CD).
+</Callout>
+
+<CodeTabs items={["Produção (GitHub Packages)", "Dev local (link no monorepo)"]}>
+  <CodeTab value="Produção (GitHub Packages)">
+```bash
+# No backend do app
+pnpm add @sondohub/server
+
+# No frontend do app
+pnpm add @sondohub/client
+```
+  </CodeTab>
+  <CodeTab value="Dev local (link no monorepo)">
+```bash
+# No backend do app (use barras normais / mesmo no Windows)
+pnpm add "@sondohub/server@link:../../sondohub/packages/server"
+
+# No frontend do app
+pnpm add "@sondohub/client@link:../../sondohub/packages/client"
+```
+  </CodeTab>
+</CodeTabs>
+
+---
+
+## 2. Modificações no Backend do App
+
+### 2.1 Variáveis de ambiente
+
+```env
+# Igual, caractere por caractere, ao HUB_URL do SondoHub (sem barra no fim).
+# É a URL pública do front do Hub (usada como claim "iss" do JWT).
+HUB_URL=http://localhost:5180
+
+# Apenas se usar Sync server-to-server ou MCP HTTP Federado:
+SONDOHUB_API_KEY=sk_sondo_...
+```
+
+### 2.2 Vincular usuário local ao UUID do SondoHub (se o app tem tabela própria)
+
+Adicione apenas uma coluna `UUID UNIQUE` na sua tabela existente de usuários:
+
+```sql
+ALTER TABLE seu_schema.usuarios
+  ADD COLUMN IF NOT EXISTS hub_user_id UUID UNIQUE;
+```
+
+- `NULL` = usuário ainda só usa o login próprio do app.
+- `UNIQUE` = um usuário do Hub nunca gera duas linhas duplicadas.
+
+### 2.3 Validar o JWT do SondoHub (escolha Modelo A ou Modelo B)
+
+<CodeTabs items={["Modelo A: Troca de Token (Experience)", "Modelo B: Middleware Direto (Gêmeo)"]}>
+  <CodeTab value="Modelo A: Troca de Token (Experience)">
+Ideal para apps que **já têm login próprio e JWT local**. Você expõe uma rota pública `POST /api/auth/sondohub` que valida o token do Hub **uma vez** e devolve a sessão normal do seu app:
+
+<EndpointBadge method="POST" path="/api/auth/sondohub" auth="Authorization: Bearer <token Hub>" />
+
+```ts
+import { createTokenVerifier } from "@sondohub/server";
+import type { Request, Response } from "express";
+
+// audience = slug exato cadastrado na tabela applications do SondoHub
+const verifyHubToken = createTokenVerifier({
+  hubUrl: process.env.HUB_URL!,
+  audience: "meu-app",
+});
+
+export async function loginSondoHub(req: Request, res: Response) {
+  const [scheme, hubToken] = req.get("authorization")?.split(" ") ?? [];
+  if (scheme !== "Bearer" || !hubToken) {
+    return res.status(401).json({ message: "Não autenticado." });
+  }
+
+  let hubUser;
+  try {
+    hubUser = await verifyHubToken(hubToken);
+  } catch (error) {
+    console.warn("[auth/sondohub] token recusado:", error);
+    return res.status(401).json({ message: "Token do SondoHub inválido." });
+  }
+
+  // Procura por hub_user_id ou vincula por e-mail na 1ª vez; se não existir, cria
+  const user = await usersRepository.upsertFromHub(hubUser);
+  if (!user.ativo) return res.status(403).json({ message: "Usuário inativo." });
+
+  // Emite o mesmo JWT/sessão do login próprio: o resto da API não muda nada
+  const localToken = signLocalJwt(user);
+  return res.json({ ...user, token: localToken });
+}
+```
+  </CodeTab>
+  <CodeTab value="Modelo B: Middleware Direto (Gêmeo)">
+Ideal para apps onde **todas as rotas humanas** passam a aceitar diretamente o JWT RS256 do Hub. Basta plugar o middleware pronto `sondoAuth`:
+
+```ts
+import { sondoAuth } from "@sondohub/server";
+import express from "express";
+
+const app = express();
+
+const requireHubAuth = sondoAuth({
+  hubUrl: process.env.HUB_URL!,
+  audience: "meu-app", // slug do app no SondoHub
+});
+
+// Middleware auxiliar para exigir nível mínimo
+function requireLevel(minLevel: number): express.RequestHandler {
+  return (req, res, next) => {
+    if (!req.sondoUser || req.sondoUser.level < minLevel) {
+      res.status(403).json({ message: "Nível insuficiente." });
+      return;
+    }
+    next();
+  };
+}
+
+// req.sondoUser fica preenchido com { id, name, email, picture, level }
+app.get("/api/relatorios", requireHubAuth, requireLevel(1), listarRelatorios);
+app.post("/api/config", requireHubAuth, requireLevel(3), salvarConfig);
+```
+
+<Callout variant="info" title="Separe rotas de pessoas vs. máquinas/sensores">
+  Rotas chamadas por dispositivos IoT ou cron jobs não têm sessão humana — proteja essas rotas com `X-Api-Key` em vez de `sondoAuth`.
+</Callout>
+  </CodeTab>
+</CodeTabs>
+
+### 2.4 (Opcional) Rotas de Sync Server-to-Server
+
+Se o Master do Hub precisa provisionar/revogar usuários diretamente no banco do app, crie o middleware de chave com comparação em tempo constante (`SHA-256 + timingSafeEqual`) e monte duas rotas **fora** do middleware JWT:
+
+<EndpointBadge method="PUT" path="/api/sondohub/users/:id" auth="Header: X-Api-Key" />
+<EndpointBadge method="DELETE" path="/api/sondohub/users/:id" auth="Header: X-Api-Key" />
+
+```ts
+import { createHash, timingSafeEqual } from "node:crypto";
+import type { NextFunction, Request, Response } from "express";
+
+export function sondohubApiKeyMiddleware(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  const expected = process.env.SONDOHUB_API_KEY?.trim();
+  if (!expected) {
+    res.status(401).json({ message: "Não autenticado." });
+    return;
+  }
+
+  const hash = (value: string) => createHash("sha256").update(value).digest();
+  const received = req.get("x-api-key") ?? "";
+
+  if (!timingSafeEqual(hash(received), hash(expected))) {
+    res.status(401).json({ message: "Não autenticado." });
+    return;
+  }
+  next();
+}
+```
+
+- **`PUT /api/sondohub/users/:hubId`**: valide que `:hubId` é UUID (senão retorne `400`), faça upsert por `hub_user_id` ou e-mail e retorne `204`.
+- **`DELETE /api/sondohub/users/:hubId`**: inative o usuário (idempotente — chamar 2x não dá erro) e retorne `204`.
+
+---
+
+## 3. Modificações no Frontend do App (React + Vite)
+
+<Steps>
+  <Step title="Fixar porta e dedupe do React no vite.config.ts" id="front-vite">
+    A porta de dev precisa bater com a `origin` da migration. O `dedupe` evita duas cópias do React quando `@sondohub/client` está via `link:`:
+
+```ts
+export default defineConfig({
+  resolve: {
+    dedupe: ["react", "react-dom"],
+    alias: { "@": path.resolve(__dirname, "./src") },
+  },
+  server: {
+    port: 5184,
+    strictPort: true,
+  },
+});
+```
+
+    No `.env` do frontend:
+
+```env
+VITE_API_URL=http://localhost:3004/api
+VITE_HUB_URL=http://localhost:5180
+```
+  </Step>
+
+  <Step title="Criar o cliente único em src/lib/sondo.ts" id="front-sondo-ts">
+```ts
+import { createSondoAuth } from "@sondohub/client";
+
+export const sondo = createSondoAuth({
+  hubUrl: import.meta.env.VITE_HUB_URL,
+});
+
+// Se VITE_HUB_URL não estiver definido no build, o botão do Hub some sem quebrar o app.
+export const hubEnabled = Boolean(import.meta.env.VITE_HUB_URL);
+```
+  </Step>
+
+  <Step title="Criar a rota pública /login/sondohub" id="front-rota-login">
+    É para essa rota que tanto o botão **Entrar com SondoHub** quanto o widget `▦` no Hub apontam:
+
+```tsx
+import { NoAccessError } from "@sondohub/client";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router";
+import { sondo } from "@/lib/sondo";
+
+export function SondoHubLoginPage() {
+  const navigate = useNavigate();
+  const [erro, setErro] = useState<string | null>(null);
+  const iniciou = useRef(false);
+
+  useEffect(() => {
+    if (iniciou.current) return;
+    iniciou.current = true;
+
+    // 1. Pede o JWT RS256 ao Hub (se não houver sessão, redireciona para hub/login?returnTo=...)
+    sondo
+      .getSession()
+      .then(({ accessToken }) =>
+        // 2. No Modelo A (troca de token), envia corpo {} + Authorization explícito
+        httpClient.post("/auth/sondohub", {}, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        }),
+      )
+      .then(({ data }) => {
+        salvarSessaoLocal({ ...data, metodo: "sondohub" });
+        navigate("/dashboard", { replace: true });
+      })
+      .catch((error) => {
+        setErro(
+          error instanceof NoAccessError
+            ? "Você não tem acesso a este app. Peça liberação no SondoHub."
+            : "Não foi possível entrar pelo SondoHub.",
+        );
+      });
+  }, [navigate]);
+
+  if (!erro) return <p>Entrando pelo SondoHub…</p>;
+  return (
+    <div>
+      <p>{erro}</p>
+      <Link to="/login">Voltar ao login</Link>
+    </div>
+  );
+}
+```
+
+    <Callout variant="warning" title="Atenção ao interceptor HTTP (Axios / Fetch)">
+      Nunca sobrescreva um header `Authorization` que já foi passado explicitamente na requisição (`if (token && !config.headers.Authorization)`), senão o interceptor troca o JWT `RS256` do Hub pelo JWT antigo do app e causa erro `JOSEAlgNotAllowed`.
+    </Callout>
+  </Step>
+
+  <Step title="Adicionar o botão na tela de login e o widget ▦ no header" id="front-botao-launcher">
+    Na tela de login (`/login`):
+
+```tsx
+{hubEnabled && (
+  <button type="button" onClick={() => navigate("/login/sondohub")}>
+    Entrar com SondoHub
+  </button>
+)}
+```
+
+    No cabeçalho autenticado do app (somente para quem entrou pelo Hub — sem sessão no Hub, o `SondoAuthProvider` redireciona para o login dele):
+
+```tsx
+import { AppLauncher, SondoAuthProvider } from "@sondohub/client";
+import { sondo } from "@/lib/sondo";
+
+{user?.metodo === "sondohub" && (
+  <SondoAuthProvider auth={sondo}>
+    <AppLauncher />
+  </SondoAuthProvider>
+)}
+```
+
+    No `logout()` do seu app, se `user?.metodo === "sondohub"`, chame `void sondo.logout()` após limpar o estado local para encerrar também a sessão do Hub.
+  </Step>
+</Steps>
+
+---
+
+## 4. Checklist de validação antes de produção
+
+| # | Teste | Resultado esperado |
+| :--- | :--- | :--- |
+| 1 | `POST hub/api/sso/token` com `Origin` do app, sem cookie | `401` + header `Access-Control-Allow-Origin` do app |
+| 2 | `POST /api/auth/sondohub` sem header ou com token de outro app | `401` (log indica `aud` ou `signature`) |
+| 3 | Clicar em **Entrar com SondoHub** em `/login` | Autentica no Hub, retorna para `/login/sondohub` e abre o app |
+| 4 | Clicar no card do app dentro do widget `▦` no Hub | Entra direto, sem ver a tela de login |
+| 5 | Pressionar F5 / clicar em Sair | F5 mantém sessão; Sair encerra sessão local e do Hub |
+| 6 | Login próprio com senha (se existir) | Continua funcionando normalmente, sem exibir o widget `▦` |

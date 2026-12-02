@@ -8,6 +8,7 @@ import { AssistenteBolinha } from "./features/assistente/components/AssistenteBo
 import { assistenteRoutes } from "./features/assistente/routes.tsx";
 import { LoginPage } from "./features/auth/login-page.tsx";
 import { ResetPasswordPage } from "./features/auth/reset-password-page.tsx";
+import { docsRoutes } from "./features/docs/routes.tsx";
 import { LauncherPage } from "./features/launcher/launcher-page.tsx";
 import { NotFoundPage } from "./features/not-found/not-found-page.tsx";
 import { EditUserPage } from "./features/user/edit-user-page.tsx";
@@ -27,6 +28,7 @@ function RootLayout() {
 }
 
 const router = createBrowserRouter([
+  ...docsRoutes,
   {
     element: <RootLayout />,
     children: [
