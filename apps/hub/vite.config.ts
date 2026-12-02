@@ -1,6 +1,10 @@
+import mdx from "@mdx-js/rollup";
+import rehypeShiki from "@shikijs/rehype";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { resolve } from "path";
+import rehypeSlug from "rehype-slug";
+import remarkGfm from "remark-gfm";
 import { defineConfig, loadEnv } from "vite";
 
 const envDir = resolve(import.meta.dirname, "../..");
@@ -12,7 +16,30 @@ export default defineConfig(({ mode }) => {
 
   return {
     envDir,
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      {
+        enforce: "pre",
+        ...mdx({
+          providerImportSource: "@mdx-js/react",
+          remarkPlugins: [remarkGfm],
+          rehypePlugins: [
+            rehypeSlug,
+            [
+              rehypeShiki,
+              {
+                themes: {
+                  light: "github-light",
+                  dark: "github-dark-default",
+                },
+                defaultColor: false,
+              },
+            ],
+          ],
+        }),
+      },
+      react(),
+      tailwindcss(),
+    ],
     resolve: { alias: { "@": resolve(import.meta.dirname, "src") } },
     server: {
       port: Number(env.HUB_PORT),

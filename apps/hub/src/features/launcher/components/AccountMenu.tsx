@@ -1,5 +1,5 @@
 import type { HubProfile } from "@sondohub/contracts";
-import { Bot, LogOut, Moon, Settings, Sun, UserRound } from "lucide-react";
+import { BookOpen, Bot, LogOut, Moon, Settings, Sun, UserRound } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import UserAvatar from "../../../components/UserAvatar.tsx";
@@ -63,6 +63,9 @@ export default function AccountMenu({ profile, children }: AccountMenuProps) {
           </DropdownMenuItem>
           <DropdownMenuItem className={ITEM_CLASS} render={<Link to="/perfil" />}>
             <UserRound /> Meu perfil
+          </DropdownMenuItem>
+          <DropdownMenuItem className={ITEM_CLASS} render={<Link to="/docs" />}>
+            <BookOpen /> Documentação
           </DropdownMenuItem>
           {assistantAllowed && (
             <DropdownMenuItem className={ITEM_CLASS} render={<Link to="/assistente" />}>

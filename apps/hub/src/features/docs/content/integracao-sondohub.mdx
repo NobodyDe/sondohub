@@ -1,0 +1,120 @@
+Esta é a **Parte 1** da trilha de integração: tudo o que você precisa cadastrar ou modificar **dentro do repositório `sondohub`** antes de conectar o novo aplicativo.
+
+## Decida o modelo antes de editar código
+
+| Pergunta | Se SIM | Se NÃO |
+| :--- | :--- | :--- |
+| O app já tem login próprio, papéis/telas locais ou IDs numéricos? | **Troca de token** (modelo *Experience*): o app troca o JWT do Hub pela sessão própria uma única vez. | **Token em toda chamada** (modelo *Gêmeo*): o backend valida o JWT do Hub em cada rota com `sondoAuth()`. |
+| O app precisa conhecer o usuário **antes do 1º login** (ex.: vincular contratos ou liberar telas)? | Ative o **Sync server-to-server** (Passos 3 e 4 abaixo). | Pule os Passos 3 e 4 — o usuário nasce automaticamente no primeiro login SSO. |
+
+<Callout variant="tip" title="Login apenas por SSO não exige código no SondoHub">
+  Se o seu app não precisa de sincronização antecipada de usuários (Passos 3 e 4), **você não precisa alterar nenhuma linha de TypeScript no SondoHub** — basta cadastrar a migration no catálogo e ativar o app.
+</Callout>
+
+## Passo a passo no SondoHub
+
+<Steps>
+  <Step title="Criar a migration do app na tabela applications" id="migration-catalogo">
+    Crie uma migration em `sondohub/apps/api/prisma/migrations/<YYYYMMDDHHMMSS>_<slug>_app/migration.sql`.
+
+    Ela entra **inativa** (`is_active = false`) por segurança: enquanto inativo, o app não aparece no widget `▦`, não emite tokens e não entra na lista de CORS de produção com `http://localhost`.
+
+```sql
+INSERT INTO "applications" (
+  "id", "slug", "name", "description",
+  "icon_url", "url", "origin", "levels", "is_active"
+)
+VALUES (
+  gen_random_uuid(),
+  'meu-app',
+  'Meu App',
+  'Descrição curta que aparece no card do SondoHub',
+  'http://localhost:5184/logo.svg',
+  'http://localhost:5184/login/sondohub',
+  'http://localhost:5184',
+  '[
+    { "level": 1, "label": "Leitura" },
+    { "level": 2, "label": "Operador" },
+    { "level": 3, "label": "Administrador" }
+  ]'::jsonb,
+  false
+)
+ON CONFLICT ("slug") DO NOTHING;
+```
+
+    Pontos críticos da migration:
+    - **`slug`**: será o valor do claim `aud` (audience) no JWT RS256 emitido para esse app.
+    - **`url`**: aponte para `/login/sondohub` — quando o usuário clica no ícone no launcher `▦`, entra direto sem ver tela de login.
+    - **`origin`**: é `UNIQUE` no banco e identifica o app no SSO. Escolha uma porta livre (ex.: Gêmeo usa `5173`, Hub usa `5180`, Experience usa `5183`).
+    - **`levels`**: convenção do Hub é número maior = maior permissão.
+  </Step>
+
+  <Step title="Aplicar a migration, ativar no Catálogo e reiniciar a API" id="ativar-catalogo">
+    Aplique a migration na API do SondoHub:
+
+```bash
+cd sondohub/apps/api
+pnpm prisma migrate deploy
+```
+
+    Depois, no painel do Hub (`/admin/aplicativos`):
+    1. **Em dev:** abra o app recém-criado e clique em **Ativar**.
+    2. **Em produção:** troque a **URL** e o **ícone** pelos endereços reais `https://<app>.sondotecnica.com` (a `origin` é recalculada automaticamente ao salvar) e ative.
+    3. **Reinicie a API do SondoHub:** a allowlist de CORS (`AppsRepository.listOrigins()`) é carregada no boot.
+
+    Teste rápido para confirmar que o CORS e a origem estão ativos (esperado: `401` com header `Access-Control-Allow-Origin`):
+
+```bash
+curl -i -X POST http://localhost:3100/api/sso/token \
+  -H "Origin: http://localhost:5184"
+```
+  </Step>
+
+  <Step title="(Opcional) Gerar chave de API para Sync / MCP" id="gerar-chave-api">
+    Se o seu app precisa receber sincronização de usuários **ou** participar do **MCP HTTP Federado**:
+
+    1. Com um usuário **Master**, acesse [Chaves de API](/desenvolvedor/chaves) (`/desenvolvedor/chaves`).
+    2. Crie uma chave com o nome `<slug>-sync` (ex.: `meu-app-sync`) e validade **Nunca expira**.
+    3. Copie o segredo `sk_sondo_...` (ele é exibido uma única vez) e salve nos dois `.env`:
+
+```env
+# sondohub/.env
+MEU_APP_API_URL=http://localhost:3004/api
+MEU_APP_API_KEY=sk_sondo_...
+
+# api-do-meu-app/.env
+SONDOHUB_API_KEY=sk_sondo_...
+```
+
+    <Callout variant="warning" title="Rotação de chave">
+      Excluir a chave no painel não revoga chamadas já configuradas no `.env` (o Hub guarda apenas o hash no banco). Para rotacionar: crie uma nova chave, atualize os dois `.env`, reinicie ambas as APIs e só então remova a antiga.
+    </Callout>
+  </Step>
+
+  <Step title="(Opcional) Criar o Client de sincronização no NestJS" id="client-sync-nestjs">
+    Apenas se o painel Master do Hub precisar criar/inativar usuários antecipadamente no banco do app (como fazem `GemeoClient` e `ExperienceClient`):
+
+    1. Crie `sondohub/apps/api/src/modules/<slug>/<slug>-client.ts` e `<slug>.module.ts` expondo:
+       - `upsertUser(hubId, { name, email }, level)` → `PUT <API_URL>/sondohub/users/:hubId` (timeout de 5s, header `x-api-key`)
+       - `deactivateUser(hubId)` → `DELETE <API_URL>/sondohub/users/:hubId`
+    2. Valide `<SLUG>_API_URL` e `<SLUG>_API_KEY` em `sondohub/apps/api/src/config/env.ts`.
+    3. Importe `<Slug>Module` em `apps/api/src/modules/users/users.module.ts` e injete o client em `admin-users.service.ts` seguindo a regra de ordem:
+
+    | Ação no painel Master | Método | Ordem obrigatória |
+    | :--- | :--- | :--- |
+    | Criar usuário já com acesso ao app | `upsertUser` | **App antes** do banco do Hub (se falhar, devolve `502` e nada é salvo) |
+    | Trocar o nível do usuário no app | `upsertUser` | **App antes** do banco do Hub |
+    | Remover acesso do usuário ao app | `deactivateUser` | **Banco antes**, app depois sem lançar erro (revogar nunca depende do app estar online) |
+    | Excluir o usuário | `deactivateUser` | **Banco antes**, app depois sem lançar erro |
+  </Step>
+</Steps>
+
+## Resumo dos arquivos tocados no SondoHub
+
+| Arquivo em `sondohub` | Obrigatório? | Motivo |
+| :--- | :--- | :--- |
+| `apps/api/prisma/migrations/.../migration.sql` | **Sim** | Registra `slug`, `url`, `origin` e `levels` na tabela `applications`. |
+| `.env` (`<SLUG>_API_URL`, `<SLUG>_API_KEY`) | Para Sync ou MCP | Endereço da API do app filho e chave `X-Api-Key`. |
+| `apps/api/src/modules/<slug>/*` | Apenas para Sync | Client HTTP server-to-server (`upsertUser` / `deactivateUser`). |
+| `apps/api/src/modules/users/admin-users.service.ts` | Apenas para Sync | Dispara o client quando o Master altera acessos do usuário. |
+| `apps/api/src/config/env.ts` | Apenas para Sync | Valida as variáveis do client no boot com Zod. |

@@ -1,0 +1,203 @@
+import { McpFederationDiagram } from "../diagrams/McpFederationDiagram.tsx";
+
+O **MCP HTTP Federado** permite que o Assistente de IA do SondoHub (voz em tempo real + chat) consulte dados reais do seu aplicativo respeitando exatamente as permissões do usuário logado — **sem que o app filho precise de chave da Google, Gemini ou WebSocket**.
+
+<McpFederationDiagram />
+
+## Regra de ouro: App Filho é Zero-AI
+
+O SondoHub já faz todo o trabalho pesado:
+1. Captura voz e chat no navegador e conversa com a **Gemini Live API**.
+2. Confere no banco do Hub (`AssistenteConsultas.appsDaPessoa`) se o usuário realmente tem acesso ativo ao app solicitado.
+3. Aplica regras da empresa/pessoais e grava tudo na tabela **`assistente_audit`**.
+4. Dispara **1 requisição HTTP** para o backend do app filho com timeout de **6 segundos**.
+
+> **O modelo não faz conta:** o backend do app filho roda queries SQL determinísticas no próprio banco, calcula totais/status e devolve um **texto curto e pronto para ser lido em voz alta**. Custo adicional de IA no app filho: **R$ 0,00**.
+
+---
+
+## Parte 1 — O que configurar no SondoHub
+
+Em `sondohub/apps/api/src/modules/assistente/federacao/federacao.service.ts`, a função `resolverEndpointAppFilho(slug)` resolve automaticamente URL e chave a partir do `slug` do app na tabela `applications`.
+
+**Para qualquer app novo, você não precisa alterar código no SondoHub.** Basta adicionar 2 variáveis no `.env` do Hub (usando o `slug` em MAIÚSCULAS, trocando hífens por `_`):
+
+| App (`slug`) | Variável de URL no `.env` do Hub | Variável de Chave (`X-Api-Key`) | Observação |
+| :--- | :--- | :--- | :--- |
+| `gemeo` | `GEMEO_API_URL` *(opcional)* | `GDS_APY_KEY` ou `GEMEO_API_KEY` | Padrão prod: `https://gds-techlab.sondotecnica.com` |
+| `experience` | `EXPERIENCE_API_URL` | `EXPERIENCE_API_KEY` | Garante sufixo `/api` automaticamente |
+| `sondoview` | `SONDOVIEW_API_URL` | `SONDOVIEW_API_KEY` | Convenção genérica automática |
+| **Qualquer novo app** (`meu-app`) | `MEU_APP_API_URL` | `MEU_APP_API_KEY` | **Zero alteração de código no SondoHub** |
+
+---
+
+## Parte 2 — O que implementar no Backend do App Filho
+
+Exponha **uma única rota HTTP servidor-a-servidor**:
+
+<EndpointBadge method="POST" path="/sondohub/assistant/query" auth="Header: X-Api-Key" />
+
+*(Se o backend do seu app monta todas as rotas sob `/api`, como o Experience, o caminho será `/api/sondohub/assistant/query` e `MEU_APP_API_URL` termina com `/api`.)*
+
+### Contrato da Requisição (enviada pelo SondoHub)
+
+- **Timeout no Hub:** `6.000 ms` (`TIMEOUT_FEDERACAO_MS`) — mantenha suas queries rápidas e indexadas.
+- **Headers enviados:**
+  ```http
+  Content-Type: application/json
+  X-Api-Key: <chave compartilhada entre Hub e App Filho>
+  X-Hub-User-Id: <UUID do usuário no SondoHub>
+  X-Hub-User-Email: <e-mail do usuário no SondoHub>
+  ```
+- **Corpo JSON (`PayloadFederado`):**
+  ```json
+  {
+    "hubUserId": "11111111-1111-4111-8111-111111111111",
+    "email": "henrique@sondotecnica.com.br",
+    "name": "Henrique Santos",
+    "level": 3,
+    "levelLabel": "Master",
+    "query": "Quais contratos e sensores estão ativos?"
+  }
+  ```
+
+### Contrato da Resposta (devolvida pelo App Filho)
+
+Responda `HTTP 200` com JSON contendo o campo `texto` (ou `text`) já formatado em frases curtas e naturais em português:
+
+```json
+{
+  "ok": true,
+  "texto": "Você tem acesso Master a 2 contratos (Hotel Fairmont e Sede). Há 24 sensores cadastrados: 22 online e 2 sem comunicação nas últimas 24h."
+}
+```
+
+<Callout variant="info" title="Fallback automático se a rota não responder">
+  Se o app filho retornar erro (`404`, `500`), texto vazio ou estourar o timeout de `6s`, o `AssistenteFederacaoService` **não derruba a conversa**: ele informa ao usuário o nível de acesso ativo naquele app e oferece abrir o app na tela com `acao_tela`.
+</Callout>
+
+### Implementação pronta para copiar (Express / TypeScript)
+
+<Steps>
+  <Step title="Criar o router src/routes/sondohubAssistant.ts" id="mcp-router">
+```ts
+import { createHash, timingSafeEqual } from "node:crypto";
+import {
+  Router,
+  type NextFunction,
+  type Request,
+  type Response,
+} from "express";
+
+const router = Router();
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function requireSondoHubKey(req: Request, res: Response, next: NextFunction) {
+  const expected = process.env.SONDOHUB_API_KEY?.trim();
+  if (!expected) {
+    res.status(401).json({ message: "SONDOHUB_API_KEY não configurada." });
+    return;
+  }
+  const hash = (v: string) => createHash("sha256").update(v).digest();
+  const received = req.get("x-api-key") ?? "";
+  if (!timingSafeEqual(hash(received), hash(expected))) {
+    res.status(401).json({ message: "Chave inválida." });
+    return;
+  }
+  next();
+}
+
+type AssistantQueryBody = {
+  hubUserId?: unknown;
+  email?: unknown;
+  name?: unknown;
+  level?: unknown;
+  levelLabel?: unknown;
+  query?: unknown;
+};
+
+router.post(
+  "/assistant/query",
+  requireSondoHubKey,
+  async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as AssistantQueryBody;
+    const hubUserId =
+      typeof body.hubUserId === "string" ? body.hubUserId.trim() : "";
+    const query = typeof body.query === "string" ? body.query.trim() : "";
+    const levelLabel =
+      typeof body.levelLabel === "string"
+        ? body.levelLabel
+        : `nível ${body.level ?? 1}`;
+
+    if (!UUID_REGEX.test(hubUserId)) {
+      res.status(400).json({ ok: false, texto: "hubUserId inválido." });
+      return;
+    }
+
+    try {
+      // IMPORTANTE: filtre SEMPRE os dados pelo hubUserId (ou e-mail) recebido!
+      const resumo = await consultarDadosDoUsuario(hubUserId, levelLabel, query);
+      res.json({ ok: true, texto: resumo });
+    } catch (error) {
+      console.error("[sondohub/assistant/query] erro:", error);
+      res.status(500).json({
+        ok: false,
+        texto: "Não foi possível consultar os dados deste aplicativo agora.",
+      });
+    }
+  },
+);
+
+async function consultarDadosDoUsuario(
+  hubUserId: string,
+  levelLabel: string,
+  _query: string,
+): Promise<string> {
+  // Substitua pelas consultas reais dos seus repositories/models:
+  // const itens = await seuRepo.listarPorHubUser(hubUserId);
+  return `Nível ativo no aplicativo: ${levelLabel}. Usuário ${hubUserId} verificado.`;
+}
+
+export default router;
+```
+  </Step>
+
+  <Step title="Montar o router fora do middleware JWT" id="mcp-montar">
+    No entrypoint da API do app (ex.: `src/server.ts`), monte o router **antes** ou **fora** dos middlewares de sessão de usuário (ele já é protegido por `requireSondoHubKey`):
+
+```ts
+import sondohubAssistant from "./routes/sondohubAssistant.js";
+
+app.use("/sondohub", sondohubAssistant);
+```
+  </Step>
+
+  <Step title="Testar com curl antes de testar por voz" id="mcp-testar">
+```bash
+curl -i -X POST http://localhost:3004/sondohub/assistant/query \
+  -H "Content-Type: application/json" \
+  -H "X-Api-Key: sk_sondo_SUA_CHAVE" \
+  -d '{
+    "hubUserId": "11111111-1111-4111-8111-111111111111",
+    "email": "usuario@sondotecnica.com.br",
+    "name": "Henrique",
+    "level": 3,
+    "levelLabel": "Master",
+    "query": "Qual é o resumo dos meus itens ativos?"
+  }'
+```
+
+    Valide os 3 cenários obrigatórios:
+    1. **Sem `X-Api-Key` ou chave errada** → `HTTP 401`.
+    2. **`hubUserId` inválido (não UUID)** → `HTTP 400`.
+    3. **Chave certa + UUID válido** → `HTTP 200` com `{"ok": true, "texto": "..."}`.
+  </Step>
+</Steps>
+
+## Segurança e Governança no Hub
+
+- **Controle de acesso duplo:** o Hub só chama o app filho se o usuário tiver vínculo ativo na tabela de acessos; ainda assim, o app filho **deve** escopar todas as queries pelo `hubUserId` / `level` recebidos.
+- **Regras de bloqueio:** administradores podem bloquear `consultar_app_filho` em `/admin/assistente` via Regras da Empresa.
+- **Auditoria completa:** cada chamada federada fica registrada em `assistente_audit` com o nome do app, a consulta enviada e o texto retornado.
+- **Escritas críticas (Human-in-the-Loop):** o protocolo MCP HTTP federado é **somente leitura**. Ações de escrita administrativas no Hub passam por propostas com TTL de 2 minutos e exigem clique físico do Master no card de confirmação (`POST /api/assistente/propostas/:id/confirmar`).

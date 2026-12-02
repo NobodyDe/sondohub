@@ -1,0 +1,52 @@
+Consulta rápida de todas as rotas HTTP envolvidas na integração entre o SondoHub e os aplicativos filhos, variáveis de ambiente e soluções para os erros mais frequentes.
+
+## Rotas do SondoHub (API NestJS)
+
+| Método | Rota | Autenticação | Uso |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/auth/login` | Pública | Autentica usuário (Argon2id) e cria cookie de sessão opaco. |
+| `POST` | `/api/auth/logout` | Cookie de sessão | Revoga a sessão atual no banco. |
+| `GET` | `/api/me` | Cookie de sessão | Retorna perfil do usuário autenticado. |
+| `GET` | `/api/me/apps` | Cookie de sessão | Lista apps ativos e níveis do usuário (alimenta launcher `▦`). |
+| `POST` | `/api/sso/token` | Cookie + `Origin` | Emite JWT `RS256` (10 min) para o app correspondente à `Origin`. |
+| `GET` | `/api/.well-known/jwks.json` | Pública | Chave pública RSA usada pelo `@sondohub/server`. |
+| `GET/POST/DELETE` | `/api/me/api-keys` | Cookie de sessão | Gerencia chaves de API (`sk_sondo_...`) do desenvolvedor/Master. |
+| `POST` | `/api/assistente/propostas/:id/confirmar` | Cookie + Master | Confirma escrita Human-in-the-Loop proposta pelo Assistente. |
+
+## Rotas expostas pelo App Filho
+
+| Método | Rota no App Filho | Autenticação | Quando implementar |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/auth/sondohub` | `Authorization: Bearer <JWT Hub>` | Modelo A (Troca de token pela sessão local do app). |
+| `PUT` | `/sondohub/users/:hubId` *(ou sob `/api`)* | `X-Api-Key` | Sync server-to-server (criar/atualizar papel do usuário). |
+| `DELETE` | `/sondohub/users/:hubId` *(ou sob `/api`)* | `X-Api-Key` | Sync server-to-server (inativar usuário). |
+| `POST` | `/sondohub/assistant/query` *(ou sob `/api`)* | `X-Api-Key` | **MCP HTTP Federado** (consultas Zero-AI pelo Assistente). |
+
+---
+
+## Resumo de Variáveis de Ambiente
+
+| Onde | Variável | Exemplo Dev | Exemplo Produção |
+| :--- | :--- | :--- | :--- |
+| **API do App** | `HUB_URL` | `http://localhost:5180` | `https://hub.sondotecnica.com` |
+| **API do App** | `SONDOHUB_API_KEY` | `sk_sondo_...` (dev) | `sk_sondo_...` (prod) |
+| **API do App** | `FRONTEND_URL` | `http://localhost:5184` | `https://meuapp.sondotecnica.com` |
+| **Front do App** | `VITE_HUB_URL` | `http://localhost:5180` | `https://hub.sondotecnica.com` |
+| **Front do App** | `VITE_API_URL` | `http://localhost:3004/api` | `https://api-meuapp.sondotecnica.com/api` |
+| **SondoHub API** | `<SLUG>_API_URL` | `http://localhost:3004/api` | `https://api-meuapp.sondotecnica.com/api` |
+| **SondoHub API** | `<SLUG>_API_KEY` | mesma `SONDOHUB_API_KEY` | mesma `SONDOHUB_API_KEY` |
+
+---
+
+## Troubleshooting (Erros comuns e correção)
+
+| Sintoma / Log | Causa provável | Como corrigir |
+| :--- | :--- | :--- |
+| `401 unexpected "iss" claim value` | `HUB_URL` no backend do app está diferente do `HUB_URL` do Hub (ex.: porta da API `3100` em vez do front `5180`, ou barra `/` no final). | Copie exatamente o `HUB_URL` do SondoHub (sem barra final) e reinicie a API do app. |
+| `401 unexpected "aud" claim value` | O `audience` passado ao `createTokenVerifier` / `sondoAuth` não bate com o `slug` na tabela `applications`. | Alinhe `audience` ao `slug` cadastrado no Hub. |
+| `401 JOSEAlgNotAllowed` | O interceptor HTTP do frontend sobrescreveu o `Authorization: Bearer` com o JWT antigo do app (`HS256`) em vez de manter o JWT `RS256` do Hub. | No interceptor de request, só adicione o token local se `!config.headers.Authorization`. |
+| `403 App não cadastrado` em `/api/sso/token` | App ainda está inativo no Catálogo ou o Vite trocou de porta em dev. | Ative o app em `/admin/aplicativos`, use `strictPort: true` e reinicie a API do Hub. |
+| Loop de redirecionamento em produção | App publicado fora de `*.sondotecnica.com` ou sem HTTPS. | Publique o front sob `https://<app>.sondotecnica.com`. |
+| `400 "null" is not valid JSON` | Chamada `axios.post('/auth/sondohub', null)` com `Content-Type: application/json`. | Envie `{}` como corpo em vez de `null`. |
+| `502` no painel Master ao liberar acesso | API do app fora do ar, `<SLUG>_API_URL` errada ou `X-Api-Key` diferente nos dois `.env`. | Confirme que ambas as APIs estão rodando com a mesma chave e reinicie após editar o `.env`. |
+| Assistente responde com fallback ao consultar o app | Rota `POST /sondohub/assistant/query` retornou `404`/`500`, texto vazio ou demorou mais de `6s`. | Teste a rota direto via `curl` com `X-Api-Key` e verifique tempo de resposta da query SQL. |

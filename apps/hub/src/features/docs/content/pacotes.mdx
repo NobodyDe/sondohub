@@ -1,0 +1,108 @@
+import { PackagesDiagram } from "../diagrams/PackagesDiagram.tsx";
+
+O monorepo do SondoHub publica **3 pacotes pequenos e desacoplados** no GitHub Packages sob o escopo `@sondohub`. Você só instala o que cada camada realmente precisa.
+
+<PackagesDiagram />
+
+## 1. `@sondohub/contracts`
+
+Contratos TypeScript e schemas **Zod** compartilhados entre o Hub, a API e os SDKs. Normalmente entra como dependência transitiva de `@sondohub/client` e `@sondohub/server`, mas pode ser importado diretamente quando você precisa tipar usuários ou apps:
+
+- **`SondoUser`**: `{ id, name, email, picture, level }` — exatamente o que vem dentro do JWT e em `req.sondoUser`.
+- **`TokenResponse`**: `{ accessToken, expiresIn, user }` — retorno de `POST /api/sso/token`.
+- **`LauncherApp`**: dados de cada app exibido no widget `▦` (`slug`, `name`, `url`, `iconUrl`, `level`).
+
+---
+
+## 2. `@sondohub/client` (Frontend React / Browser)
+
+Feito para o frontend dos apps filhos. Usa apenas `fetch` nativo com `credentials: "include"`.
+
+### `createSondoAuth({ hubUrl })`
+
+Cria uma instância única (em `src/lib/sondo.ts`) com 4 métodos principais:
+
+| Método | O que faz |
+| :--- | :--- |
+| `getSession()` | Retorna `TokenResponse` em cache ou chama `POST /api/sso/token`. Em `401` redireciona para `${hubUrl}/login?returnTo=...`; em `403` lança `NoAccessError`. |
+| `getAccessToken()` | Atalho que retorna apenas a string `accessToken` pronta para o header `Authorization: Bearer`. |
+| `getApps()` | Busca `GET /api/me/apps` (apps liberados para o usuário, usados pelo widget `▦`). |
+| `logout()` | Chama `POST /api/auth/logout` no Hub e redireciona o navegador para `${hubUrl}/login`. |
+
+### `<SondoAuthProvider>` e `useSondoAuth()`
+
+Ideal para apps que dependem 100% da sessão do Hub (ou para envolver apenas o `<AppLauncher />` quando o usuário entrou via SondoHub):
+
+```tsx
+import { AppLauncher, SondoAuthProvider, useSondoAuth } from "@sondohub/client";
+import { sondo } from "@/lib/sondo";
+
+function Header() {
+  const { user, logout } = useSondoAuth();
+  return (
+    <header>
+      <AppLauncher />
+      <span>{user.name} (nível {user.level})</span>
+      <button onClick={logout}>Sair</button>
+    </header>
+  );
+}
+
+export function AppShell() {
+  return (
+    <SondoAuthProvider auth={sondo}>
+      <Header />
+    </SondoAuthProvider>
+  );
+}
+```
+
+<Callout variant="info" title="CSS isolado no <AppLauncher />">
+  O widget `▦` injeta seus próprios estilos escopados (`app-launcher.styles.ts`) e não depende do Tailwind nem do design system do app hospedeiro.
+</Callout>
+
+---
+
+## 3. `@sondohub/server` (Backend Node / Express)
+
+Feito para o backend dos apps filhos. Sua única dependência de runtime é **`jose`**, responsável por buscar o JWKS e validar assinaturas `RS256`.
+
+### `createTokenVerifier({ hubUrl, audience })`
+
+Retorna uma função assíncrona `verifyAccessToken(token): Promise<SondoUser>`. Use quando quiser controlar manualmente o fluxo (ex.: rota `POST /api/auth/sondohub` no modelo de **Troca de Token**).
+
+```ts
+import { createTokenVerifier } from "@sondohub/server";
+
+const verifyHubToken = createTokenVerifier({
+  hubUrl: process.env.HUB_URL!,
+  audience: "experience",
+});
+
+const user = await verifyHubToken(token);
+// user = { id, name, email, picture, level }
+```
+
+### `sondoAuth({ hubUrl, audience })`
+
+Middleware pronto para **Express** que extrai `Authorization: Bearer <token>`, valida com `createTokenVerifier`, preenche `req.sondoUser` (já tipado globalmente em `Express.Request`) e devolve `401` em qualquer falha (logando o motivo detalhado no console do servidor).
+
+```ts
+import { sondoAuth } from "@sondohub/server";
+
+app.use(
+  "/api",
+  sondoAuth({
+    hubUrl: process.env.HUB_URL!,
+    audience: "gemeo",
+  }),
+);
+```
+
+---
+
+## Publicação e uso em desenvolvimento
+
+- **Registry:** `@sondohub:registry=https://npm.pkg.github.com` no `.npmrc` do projeto.
+- **Em dev (sem publicar nova versão):** instale via `link:` relativo ao monorepo (`pnpm add "@sondohub/client@link:../../sondohub/packages/client"`) e adicione `resolve.dedupe: ["react", "react-dom"]` no `vite.config.ts` do frontend para evitar conflito de hooks do React.
+- **CommonJS no backend:** como `@sondohub/server` é ESM, backends Node antigos precisam de `"module": "nodenext"` no `tsconfig.json` (ou `await import("@sondohub/server")`).
