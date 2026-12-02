@@ -19,9 +19,10 @@ import {
   EXPERIENCE_SLUG,
   ExperienceClient,
 } from '../experience/experience-client.js';
+import { SONDOAPP_SLUG, SondoAppClient } from '../sondoapp/sondoapp-client.js';
 import { UsersRepository } from './users.repository.js';
 
-// Gêmeo e Experience seguem a mesma regra.
+// Gêmeo, Experience e SondoApp seguem a mesma regra.
 // Liberar: app ANTES do banco. Se ele falhar, nada foi salvo e o Master só repete a ação;
 // na ordem inversa, o hub liberaria alguém que o Gêmeo não conhece.
 // Tirar: banco ANTES do Gêmeo. Revogar acesso não pode depender do Gêmeo estar no ar.
@@ -33,6 +34,7 @@ export class AdminUsersService {
     private readonly apps: AppsRepository,
     private readonly gemeo: GemeoClient,
     private readonly experience: ExperienceClient,
+    private readonly sondoapp: SondoAppClient,
   ) {}
 
   async getDetail(id: string): Promise<AdminUserDetail> {
@@ -57,6 +59,8 @@ export class AdminUsersService {
     const experienceGrant = apps.find((app) => app.slug === EXPERIENCE_SLUG);
     if (experienceGrant)
       await this.experience.upsertUser(id, data, experienceGrant.level);
+    if (apps.some((app) => app.slug === SONDOAPP_SLUG))
+      await this.sondoapp.upsertUser(id, data);
 
     await this.users.create({ ...data, id, passwordHash }, access);
     return this.getDetail(id);
@@ -84,6 +88,7 @@ export class AdminUsersService {
     if (slug === GEMEO_SLUG) await this.gemeo.upsertUser(id, level);
     if (slug === EXPERIENCE_SLUG)
       await this.experience.upsertUser(id, user, level);
+    if (slug === SONDOAPP_SLUG) await this.sondoapp.upsertUser(id, user);
 
     await this.users.upsertAccess(id, app.id, level);
     return this.getDetail(id);
@@ -94,6 +99,7 @@ export class AdminUsersService {
     await this.users.deleteAccess(id, app.id);
     if (slug === GEMEO_SLUG) await this.gemeo.deleteUser(id);
     if (slug === EXPERIENCE_SLUG) await this.experience.deactivateUser(id);
+    if (slug === SONDOAPP_SLUG) await this.sondoapp.deactivateUser(id);
     return this.getDetail(id); // aqui o 404 do usuário sai de graça.
   }
 
@@ -104,6 +110,7 @@ export class AdminUsersService {
     if (hasAccess(user, GEMEO_SLUG)) await this.gemeo.deleteUser(id);
     if (hasAccess(user, EXPERIENCE_SLUG))
       await this.experience.deactivateUser(id);
+    if (hasAccess(user, SONDOAPP_SLUG)) await this.sondoapp.deactivateUser(id);
   }
 
   private async findApp(slug: string) {
