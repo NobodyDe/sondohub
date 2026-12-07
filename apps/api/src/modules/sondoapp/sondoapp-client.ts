@@ -9,6 +9,12 @@ import { env } from '../../config/env.js';
 /** Slug do SondoApp na tabela applications. */
 export const SONDOAPP_SLUG = 'sondoapp';
 
+/**
+ * Slug do SondoView. Ele não tem usuários próprios: lê a tabela admin_users do SondoApp.
+ * Por isso o hub grava a linha pelo mesmo SondoAppClient, e ela fica ativa enquanto a pessoa tiver um dos dois apps.
+ */
+export const SONDOVIEW_SLUG = 'sondoview';
+
 const TIMEOUT_MS = 5_000; // sem limite, um SondoApp travado prenderia a tela do painel junto.
 
 type SondoAppUser = { name: string; email: string };

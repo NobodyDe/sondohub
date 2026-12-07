@@ -1,0 +1,110 @@
+import { BadGatewayException } from '@nestjs/common';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+vi.mock('../../config/env.js', () => ({ env: {} }));
+vi.mock('argon2', () => ({ default: { hash: vi.fn(async () => 'hash') } }));
+
+const { AdminUsersService } = await import('./admin-users.service.js');
+
+const ID = '11111111-1111-4111-8111-111111111111';
+const person = { name: 'Ana', email: 'ana@sondotecnica.com.br' };
+const detail = (...slugs: string[]) => ({
+  id: ID,
+  ...person,
+  apps: slugs.map((slug) => ({ slug, hasAccess: true })),
+});
+
+function setup(after: string[] = []) {
+  const calls: string[] = [];
+  const users = {
+    existsByEmail: vi.fn(async () => false),
+    create: vi.fn(async () => undefined),
+    upsertAccess: vi.fn(async () => undefined),
+    deleteAccess: vi.fn(async () => undefined),
+    delete: vi.fn(async () => undefined),
+    findDetail: vi.fn(async () => detail(...after)),
+  };
+  const apps = {
+    findBySlug: vi.fn(async (slug: string) => ({
+      id: `app-${slug}`,
+      slug,
+      levels: [{ level: 1, label: 'Usuário' }],
+    })),
+  };
+  const sondoapp = {
+    upsertUser: vi.fn(async () => void calls.push('PUT')),
+    deactivateUser: vi.fn(async () => void calls.push('DELETE')),
+  };
+  const service = new AdminUsersService(
+    users as never,
+    apps as never,
+    {} as never,
+    {} as never,
+    sondoapp as never,
+  );
+  return { service, users, sondoapp, calls };
+}
+const grant = (slug: string) => ({ slug, level: 1 });
+const input = (...slugs: string[]) =>
+  ({ ...person, password: 'senha-forte-1', apps: slugs.map(grant) }) as never;
+
+describe('AdminUsersService: SondoApp e SondoView', () => {
+  let ctx: ReturnType<typeof setup>;
+  beforeEach(() => {
+    ctx = setup(['sondoapp', 'sondoview']);
+  });
+
+  it('criar com SondoApp e SondoView chama o PUT do SondoApp uma vez', async () => {
+    await ctx.service.create(input('sondoapp', 'sondoview'));
+    expect(ctx.sondoapp.upsertUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('criar só com SondoView chama o PUT do SondoApp', async () => {
+    await ctx.service.create(input('sondoview'));
+    expect(ctx.sondoapp.upsertUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('liberar o SondoView chama o PUT do SondoApp', async () => {
+    await ctx.service.setAppLevel(ID, 'sondoview', 1);
+    expect(ctx.sondoapp.upsertUser).toHaveBeenCalledWith(ID, expect.anything());
+    expect(ctx.users.upsertAccess).toHaveBeenCalled();
+  });
+
+  it('SondoApp fora do ar ao liberar o SondoView não salva nada', async () => {
+    ctx.sondoapp.upsertUser.mockRejectedValue(new BadGatewayException());
+    await expect(ctx.service.setAppLevel(ID, 'sondoview', 1)).rejects.toThrow(
+      BadGatewayException,
+    );
+    expect(ctx.users.upsertAccess).not.toHaveBeenCalled();
+  });
+
+  it('tirar o SondoApp de quem mantém o SondoView: DELETE e depois PUT', async () => {
+    ctx = setup(['sondoview']);
+    await ctx.service.removeApp(ID, 'sondoapp');
+    expect(ctx.calls).toEqual(['DELETE', 'PUT']);
+  });
+
+  it('PUT falhando depois do DELETE não lança', async () => {
+    ctx = setup(['sondoview']);
+    ctx.sondoapp.upsertUser.mockRejectedValue(new BadGatewayException());
+    await expect(ctx.service.removeApp(ID, 'sondoapp')).resolves.toBeDefined();
+    expect(ctx.calls).toEqual(['DELETE']);
+  });
+
+  it('tirar o SondoView de quem mantém o SondoApp não chama o SondoApp', async () => {
+    ctx = setup(['sondoapp']);
+    await ctx.service.removeApp(ID, 'sondoview');
+    expect(ctx.calls).toEqual([]);
+  });
+
+  it('tirar o último dos dois chama só o DELETE', async () => {
+    ctx = setup([]);
+    await ctx.service.removeApp(ID, 'sondoapp');
+    expect(ctx.calls).toEqual(['DELETE']);
+  });
+
+  it('excluir quem só tinha o SondoView desativa no SondoApp', async () => {
+    ctx = setup(['sondoview']);
+    await ctx.service.remove('outro-id', ID);
+    expect(ctx.calls).toEqual(['DELETE']);
+  });
+});

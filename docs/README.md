@@ -31,6 +31,7 @@ Esta pasta é um **guia de implementação em formato de curso**. Você escreve 
 | 17 | [Os níveis do Gêmeo viram os papéis dele](17-aula-niveis-do-gemeo.md) | O card do Gêmeo com Usuário, Administrador e Master (migration de dados), o `GemeoClient` traduzindo nível em `role` e o envio, uma vez só, de quem já tinha acesso |
 | 18 | [Integrando o Experience](18-integracao-experience.md) | *(dev em andamento)* Troca do token do hub pelo JWT do Experience, coluna `hub_user_id`, login atual intacto, dev antes de produção, botão "Entrar com SondoHub", o ▦, o hub cadastrando e inativando usuários no Experience com chave de API (nível = `adm`) e a receita para qualquer app da Sondotecnica |
 | 19 | [Guia: integrar um app da Sondotecnica](19-guia-integracao-app-sondotecnica.md) | Passo a passo genérico (hub, API, cadastro por chave de API, front), checklist de testes, produção, variáveis de ambiente e os erros reais que já aconteceram. Base da seção "Integração com app Sondotecnica" |
+| 21 | [Plano: integrar o SondoView](21-plano-integracao-sondoview.md) | O SondoView lê o `admin_users` do SondoApp: catálogo `sondoview`, a linha compartilhada (ativa enquanto houver SondoApp ou SondoView) e o `DELETE` seguido de `PUT` ao tirar só o SondoApp. Entra desligado em produção |
 
 ## Formato de cada aula
 

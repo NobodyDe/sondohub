@@ -5,6 +5,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import type {
@@ -19,16 +20,23 @@ import {
   EXPERIENCE_SLUG,
   ExperienceClient,
 } from '../experience/experience-client.js';
-import { SONDOAPP_SLUG, SondoAppClient } from '../sondoapp/sondoapp-client.js';
+import {
+  SONDOAPP_SLUG,
+  SONDOVIEW_SLUG,
+  SondoAppClient,
+} from '../sondoapp/sondoapp-client.js';
 import { UsersRepository } from './users.repository.js';
 
-// Gêmeo, Experience e SondoApp seguem a mesma regra.
+// Gêmeo, Experience, SondoApp e SondoView seguem a mesma regra.
+// SondoApp e SondoView dividem a linha de admin_users: ela fica ativa enquanto a pessoa tiver um dos dois.
 // Liberar: app ANTES do banco. Se ele falhar, nada foi salvo e o Master só repete a ação;
 // na ordem inversa, o hub liberaria alguém que o Gêmeo não conhece.
 // Tirar: banco ANTES do Gêmeo. Revogar acesso não pode depender do Gêmeo estar no ar.
 // Nos dois casos, o pior que sobra é uma linha a mais no Gêmeo, e ela não deixa ninguém entrar.
 @Injectable()
 export class AdminUsersService {
+  private readonly logger = new Logger(AdminUsersService.name);
+
   constructor(
     private readonly users: UsersRepository,
     private readonly apps: AppsRepository,
@@ -59,7 +67,7 @@ export class AdminUsersService {
     const experienceGrant = apps.find((app) => app.slug === EXPERIENCE_SLUG);
     if (experienceGrant)
       await this.experience.upsertUser(id, data, experienceGrant.level);
-    if (apps.some((app) => app.slug === SONDOAPP_SLUG))
+    if (apps.some((app) => SHARED_ROW_SLUGS.includes(app.slug)))
       await this.sondoapp.upsertUser(id, data);
 
     await this.users.create({ ...data, id, passwordHash }, access);
@@ -88,7 +96,8 @@ export class AdminUsersService {
     if (slug === GEMEO_SLUG) await this.gemeo.upsertUser(id, level);
     if (slug === EXPERIENCE_SLUG)
       await this.experience.upsertUser(id, user, level);
-    if (slug === SONDOAPP_SLUG) await this.sondoapp.upsertUser(id, user);
+    if (SHARED_ROW_SLUGS.includes(slug))
+      await this.sondoapp.upsertUser(id, user);
 
     await this.users.upsertAccess(id, app.id, level);
     return this.getDetail(id);
@@ -99,8 +108,25 @@ export class AdminUsersService {
     await this.users.deleteAccess(id, app.id);
     if (slug === GEMEO_SLUG) await this.gemeo.deleteUser(id);
     if (slug === EXPERIENCE_SLUG) await this.experience.deactivateUser(id);
-    if (slug === SONDOAPP_SLUG) await this.sondoapp.deactivateUser(id);
-    return this.getDetail(id); // aqui o 404 do usuário sai de graça.
+    const user = await this.getDetail(id); // depois do deleteAccess, para saber o que sobrou; o 404 do usuário sai de graça.
+    if (SHARED_ROW_SLUGS.includes(slug)) {
+      const keepsOther = SHARED_ROW_SLUGS.some(
+        (other) => other !== slug && hasAccess(user, other),
+      );
+      // Tirou o SondoView e manteve o SondoApp: a linha continua valendo, nada a fazer.
+      if (slug === SONDOAPP_SLUG || !keepsOther)
+        await this.sondoapp.deactivateUser(id);
+      // O DELETE derruba as sessões do SondoApp; o PUT reativa a linha para o SondoView.
+      // Se o PUT falhar, só registra: revogar nunca depende do app estar no ar.
+      if (slug === SONDOAPP_SLUG && keepsOther)
+        await this.sondoapp.upsertUser(id, user).catch((error) =>
+          this.logger.error(
+            `Não reativou o usuário ${id} no SondoApp depois de tirar o SondoApp; o SondoView dele para até liberar de novo.`,
+            error,
+          ),
+        );
+    }
+    return user;
   }
 
   async remove(actorId: string, id: string): Promise<void> {
@@ -110,7 +136,8 @@ export class AdminUsersService {
     if (hasAccess(user, GEMEO_SLUG)) await this.gemeo.deleteUser(id);
     if (hasAccess(user, EXPERIENCE_SLUG))
       await this.experience.deactivateUser(id);
-    if (hasAccess(user, SONDOAPP_SLUG)) await this.sondoapp.deactivateUser(id);
+    if (SHARED_ROW_SLUGS.some((shared) => hasAccess(user, shared)))
+      await this.sondoapp.deactivateUser(id);
   }
 
   private async findApp(slug: string) {
@@ -136,6 +163,9 @@ function assertLevelExists(levels: AppLevel[], level: number) {
   if (!levels.some((option) => option.level === level))
     throw new BadRequestException('Este app não tem esse nível.');
 }
+
+/** Apps que dividem a mesma linha em admin_users do SondoApp. */
+const SHARED_ROW_SLUGS = [SONDOAPP_SLUG, SONDOVIEW_SLUG];
 
 function hasAccess(user: AdminUserDetail, slug: string): boolean {
   return user.apps.some((app) => app.slug === slug && app.hasAccess);
