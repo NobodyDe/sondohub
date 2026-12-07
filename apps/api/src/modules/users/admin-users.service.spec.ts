@@ -1,4 +1,4 @@
-import { BadGatewayException } from '@nestjs/common';
+import { BadGatewayException, Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../config/env.js', () => ({ env: {} }));
 vi.mock('argon2', () => ({ default: { hash: vi.fn(async () => 'hash') } }));
@@ -96,15 +96,47 @@ describe('AdminUsersService: SondoApp e SondoView', () => {
     expect(ctx.calls).toEqual([]);
   });
 
-  it('tirar o último dos dois chama só o DELETE', async () => {
+  it('tirar o SondoApp sem sobrar o SondoView chama só o DELETE', async () => {
     ctx = setup([]);
     await ctx.service.removeApp(ID, 'sondoapp');
     expect(ctx.calls).toEqual(['DELETE']);
   });
 
-  it('excluir quem só tinha o SondoView desativa no SondoApp', async () => {
+  it('tirar o SondoView sem sobrar nada não chama o SondoApp', async () => {
+    ctx = setup([]);
+    await ctx.service.removeApp(ID, 'sondoview');
+    expect(ctx.calls).toEqual([]);
+  });
+
+  it('excluir quem só tinha o SondoView não chama o SondoApp', async () => {
     ctx = setup(['sondoview']);
     await ctx.service.remove('outro-id', ID);
+    expect(ctx.calls).toEqual([]);
+  });
+
+  it('excluir quem tinha o SondoApp desativa no SondoApp', async () => {
+    ctx = setup(['sondoapp']);
+    await ctx.service.remove('outro-id', ID);
     expect(ctx.calls).toEqual(['DELETE']);
+  });
+
+  it('PUT falhando depois do DELETE registra o erro', async () => {
+    ctx = setup(['sondoview']);
+    ctx.sondoapp.upsertUser.mockRejectedValue(new BadGatewayException());
+    const erro = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    await ctx.service.removeApp(ID, 'sondoapp');
+    expect(erro).toHaveBeenCalledTimes(1);
+    erro.mockRestore();
+  });
+
+  it('removeApp grava no banco do hub antes do DELETE e do PUT', async () => {
+    ctx = setup(['sondoview']);
+    ctx.users.deleteAccess.mockImplementation(
+      async () => void ctx.calls.push('deleteAccess'),
+    );
+    await ctx.service.removeApp(ID, 'sondoapp');
+    expect(ctx.calls).toEqual(['deleteAccess', 'DELETE', 'PUT']);
   });
 });

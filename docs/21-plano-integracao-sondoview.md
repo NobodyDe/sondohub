@@ -15,16 +15,17 @@
 
 ## A regra da linha compartilhada
 
-**A linha em `admin_users` fica ativa enquanto a pessoa tiver o SondoApp ou o SondoView no hub.**
+**Só o SondoApp desativa a linha em `admin_users`. Tirar o SondoView nunca chama o SondoApp**, porque a linha pode ser a senha que a pessoa já tinha lá.
 
 | Ação | Resultado |
 |---|---|
 | `create` | `upsertUser` **uma vez** se tiver SondoApp ou SondoView |
 | `setAppLevel` | `upsertUser` para `sondoapp` ou `sondoview` |
-| `removeApp`, sem nenhum dos dois | `deactivateUser` |
-| `removeApp`, tirou o SondoApp e manteve o SondoView | `deactivateUser` (derruba as sessões do SondoApp) e depois `upsertUser` (reativa a linha). Falha do `PUT` só vai para o log |
-| `removeApp`, tirou o SondoView e manteve o SondoApp | nada |
-| `remove` | `deactivateUser` se tinha um dos dois |
+| `removeApp`, tirou o SondoApp | `deactivateUser` (derruba as sessões do SondoApp). Se a pessoa mantém o SondoView, depois `upsertUser` (reativa a linha); falha do `PUT` só vai para o log |
+| `removeApp`, tirou o SondoView | nada no SondoApp. O hub deixa de emitir token do SondoView, então a sessão cai em até 1 h |
+| `remove` | `deactivateUser` só se tinha o SondoApp |
+
+App desativado no Catálogo some do `hasAccess`: tirar o SondoApp de quem tem o SondoView (com o SondoView inativo) faz só o `DELETE`, sem o `PUT`.
 
 Testes: `apps/api/src/modules/users/admin-users.service.spec.ts`.
 
