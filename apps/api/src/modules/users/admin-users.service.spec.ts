@@ -63,13 +63,22 @@ describe('AdminUsersService: SondoApp e SondoView', () => {
     expect(ctx.sondoapp.upsertUser).toHaveBeenCalledTimes(1);
   });
 
-  it('liberar o SondoView chama o PUT do SondoApp', async () => {
+  it('liberar o SondoView para quem não tem o SondoApp chama o PUT do SondoApp', async () => {
+    ctx = setup([]);
     await ctx.service.setAppLevel(ID, 'sondoview', 1);
     expect(ctx.sondoapp.upsertUser).toHaveBeenCalledWith(ID, expect.anything());
     expect(ctx.users.upsertAccess).toHaveBeenCalled();
   });
 
+  it('liberar o SondoView para quem já tem o SondoApp não chama o SondoApp', async () => {
+    ctx = setup(['sondoapp']);
+    await ctx.service.setAppLevel(ID, 'sondoview', 1);
+    expect(ctx.sondoapp.upsertUser).not.toHaveBeenCalled();
+    expect(ctx.users.upsertAccess).toHaveBeenCalled();
+  });
+
   it('SondoApp fora do ar ao liberar o SondoView não salva nada', async () => {
+    ctx = setup([]);
     ctx.sondoapp.upsertUser.mockRejectedValue(new BadGatewayException());
     await expect(ctx.service.setAppLevel(ID, 'sondoview', 1)).rejects.toThrow(
       BadGatewayException,

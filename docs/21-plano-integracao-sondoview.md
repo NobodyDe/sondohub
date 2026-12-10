@@ -20,7 +20,7 @@
 | Ação | Resultado |
 |---|---|
 | `create` | `upsertUser` **uma vez** se tiver SondoApp ou SondoView |
-| `setAppLevel` | `upsertUser` para `sondoapp` ou `sondoview` |
+| `setAppLevel` | `upsertUser` para `sondoapp`, e para `sondoview` só se a pessoa ainda não tiver o SondoApp (quem tem já tem a linha ligada e ativa; liberar não depende do SondoApp estar no ar) |
 | `removeApp`, tirou o SondoApp | `deactivateUser` (derruba as sessões do SondoApp). Se a pessoa mantém o SondoView, depois `upsertUser` (reativa a linha); falha do `PUT` só vai para o log |
 | `removeApp`, tirou o SondoView | nada no SondoApp. O hub deixa de emitir token do SondoView, então a sessão cai em até 1 h |
 | `remove` | `deactivateUser` só se tinha o SondoApp |

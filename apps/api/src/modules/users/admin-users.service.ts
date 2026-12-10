@@ -95,7 +95,10 @@ export class AdminUsersService {
     if (slug === GEMEO_SLUG) await this.gemeo.upsertUser(id, level);
     if (slug === EXPERIENCE_SLUG)
       await this.experience.upsertUser(id, user, level);
-    if (SHARED_ROW_SLUGS.includes(slug))
+    // Quem já tem o SondoApp já tem a linha ligada e ativa em admin_users: o SondoView não precisa chamar o SondoApp.
+    const linhaPronta =
+      slug === SONDOVIEW_SLUG && hasAccess(user, SONDOAPP_SLUG);
+    if (SHARED_ROW_SLUGS.includes(slug) && !linhaPronta)
       await this.sondoapp.upsertUser(id, user);
 
     await this.users.upsertAccess(id, app.id, level);
