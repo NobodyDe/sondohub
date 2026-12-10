@@ -12,9 +12,9 @@ VALUES (
   'sondoview',
   'SondoView',
   'Avanço físico, curva S e mapa das obras',
-  'http://localhost:5186/pwa-192.png',
-  'http://localhost:5186/login/sondohub',
-  'http://localhost:5186',
+  'https://sondoview.sondotecnica.com/pwa-192.png',
+  'https://sondoview.sondotecnica.com/login/sondohub',
+  'https://sondoview.sondotecnica.com/',
   '[
     { "level": 1, "label": "Usuário" }
   ]'::jsonb,
