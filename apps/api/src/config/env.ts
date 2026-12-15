@@ -17,11 +17,10 @@ const envSchema = z.object({
   // "KEY=" no .env chega como "": tratado como ausente, senão o zod derrubaria o boot.
   SONDOAPP_API_URL: z.preprocess((v) => v || undefined, z.url().optional()),
   SONDOAPP_API_KEY: z.preprocess((v) => v || undefined, z.string().optional()),
-  SMTP_HOST: z.string().min(1),
-  SMTP_PORT: z.coerce.number().int().positive(),
-  SMTP_USER: z.string().min(1),
-  SMTP_PASS: z.string().min(1),
-  SMTP_FROM: z.string().min(1),
+  AZURE_MAIL_TENANT_ID: z.string().min(1),
+  AZURE_MAIL_CLIENT_ID: z.string().min(1),
+  AZURE_MAIL_CLIENT_SECRET: z.string().min(1),
+  MAIL_SENDER: z.email(),
   // Assistente de IA: sem o segredo o assistente responde 503 e o resto da API sobe normalmente.
   ASSISTENTE_CHAVE_SECRETA: z.string().min(32).optional(),
   GEMINI_LIVE_MODEL: z.string().min(1).default('models/gemini-3.1-flash-live-preview'),
