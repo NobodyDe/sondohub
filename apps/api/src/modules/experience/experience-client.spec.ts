@@ -28,7 +28,7 @@ const stubFetch = (response: Partial<Response> | Error) =>
 describe('ExperienceClient', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('PUT com a chave, o nível virando adm', async () => {
+  it('PUT com a chave, o nível virando adm e o corpo completo', async () => {
     stubFetch({});
     await new ExperienceClient().upsertUser(ID, user, 1);
 
@@ -38,7 +38,12 @@ describe('ExperienceClient', () => {
     expect((init?.headers as Record<string, string>)['x-api-key']).toBe(
       'sk_sondo_x',
     );
-    expect(JSON.parse(init?.body as string)).toEqual({ ...user, adm: 1 });
+    expect(JSON.parse(init?.body as string)).toEqual({
+      ...user,
+      adm: 1,
+      picture: null,
+      level: 1,
+    });
   });
 
   it('nível sem adm equivalente não chama o Experience', async () => {

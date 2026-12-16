@@ -5,6 +5,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { env } from '../../config/env.js';
+import { appUserBody, type AppUser } from '../users/app-user-body.js';
 
 /** Slug do Experience na tabela applications. */
 export const EXPERIENCE_SLUG = 'experience';
@@ -17,8 +18,6 @@ const TIMEOUT_MS = 5_000; // sem limite, um Experience travado prenderia a tela 
  */
 const ADM_BY_LEVEL: Record<number, 1 | 2 | undefined> = { 1: 1, 2: 2 };
 
-type ExperienceUser = { name: string; email: string };
-
 /**
  * O Experience guarda uma cópia do usuário (app_experience.usuarios, ligado pelo hub_user_id).
  * Nome, e-mail e foto se renovam sozinhos a cada login pelo hub; daqui só sai quem entra, com qual nível, e quem sai.
@@ -28,19 +27,13 @@ export class ExperienceClient {
   private readonly logger = new Logger(ExperienceClient.name);
 
   /** O PUT de lá é upsert: cria o usuário (ou liga um que já existia pelo e-mail) ou troca o adm, e reativa. */
-  async upsertUser(
-    id: string,
-    user: ExperienceUser,
-    level: number,
-  ): Promise<void> {
+  async upsertUser(id: string, user: AppUser, level: number): Promise<void> {
     const adm = ADM_BY_LEVEL[level];
     // O painel de apps deixa criar um 3º nível; sem adm equivalente, o Experience recusaria com 400.
     if (!adm)
       throw new BadRequestException('Esse nível não existe no Experience.');
 
-    if (
-      !(await this.send('PUT', id, { name: user.name, email: user.email, adm }))
-    )
+    if (!(await this.send('PUT', id, { adm, ...appUserBody(user, level) })))
       throw new BadGatewayException(
         'O Experience não respondeu. Nada foi salvo; tente de novo.',
       );

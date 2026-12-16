@@ -5,6 +5,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { env } from '../../config/env.js';
+import { appUserBody, type AppUser } from '../users/app-user-body.js';
 
 /** Slug do Gêmeo Digital na tabela applications. */
 export const GEMEO_SLUG = 'gemeo';
@@ -29,13 +30,13 @@ export class GemeoClient {
   private readonly logger = new Logger(GemeoClient.name);
 
   /** Traduz o nível do hub para o role do Gêmeo. O PUT dele é upsert: cria o usuário ou troca o role. */
-  async upsertUser(id: string, level: number): Promise<void> {
+  async upsertUser(id: string, user: AppUser, level: number): Promise<void> {
     const role = ROLE_BY_LEVEL[level];
     // O painel de apps deixa criar um 4º nível; sem papel equivalente, o Gêmeo recusaria com 400.
     if (!role)
       throw new BadRequestException('Esse nível não existe no Gêmeo Digital.');
 
-    if (!(await this.send('PUT', id, { role })))
+    if (!(await this.send('PUT', id, { role, ...appUserBody(user, level) })))
       throw new BadGatewayException(
         'O Gêmeo Digital não respondeu. Nada foi salvo; tente de novo.',
       );

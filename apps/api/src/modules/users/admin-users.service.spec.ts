@@ -10,7 +10,7 @@ const person = { name: 'Ana', email: 'ana@sondotecnica.com.br' };
 const detail = (...slugs: string[]) => ({
   id: ID,
   ...person,
-  apps: slugs.map((slug) => ({ slug, hasAccess: true })),
+  apps: slugs.map((slug) => ({ slug, hasAccess: true, level: 1 })),
 });
 
 function setup(after: string[] = []) {
@@ -27,7 +27,10 @@ function setup(after: string[] = []) {
     findBySlug: vi.fn(async (slug: string) => ({
       id: `app-${slug}`,
       slug,
-      levels: [{ level: 1, label: 'Usuário' }],
+      levels: [
+        { level: 1, label: 'Usuário' },
+        { level: 2, label: 'Admin' },
+      ],
     })),
   };
   const sondoapp = {
@@ -66,7 +69,11 @@ describe('AdminUsersService: SondoApp e SondoView', () => {
   it('liberar o SondoView para quem não tem o SondoApp chama o PUT do SondoApp', async () => {
     ctx = setup([]);
     await ctx.service.setAppLevel(ID, 'sondoview', 1);
-    expect(ctx.sondoapp.upsertUser).toHaveBeenCalledWith(ID, expect.anything());
+    expect(ctx.sondoapp.upsertUser).toHaveBeenCalledWith(
+      ID,
+      expect.anything(),
+      1,
+    );
     expect(ctx.users.upsertAccess).toHaveBeenCalled();
   });
 
@@ -138,6 +145,34 @@ describe('AdminUsersService: SondoApp e SondoView', () => {
     await ctx.service.removeApp(ID, 'sondoapp');
     expect(erro).toHaveBeenCalledTimes(1);
     erro.mockRestore();
+  });
+
+  it('criar só com SondoView manda ao SondoApp o nível do SondoView', async () => {
+    await ctx.service.create({
+      ...person,
+      password: 'senha-forte-1',
+      apps: [{ slug: 'sondoview', level: 2 }],
+    } as never);
+    expect(ctx.sondoapp.upsertUser).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining(person),
+      2,
+    );
+  });
+
+  it('tirar o SondoApp de quem tem SondoView reativa com o nível do SondoView', async () => {
+    ctx = setup([]);
+    ctx.users.findDetail.mockResolvedValue({
+      id: ID,
+      ...person,
+      apps: [{ slug: 'sondoview', hasAccess: true, level: 2 }],
+    } as never);
+    await ctx.service.removeApp(ID, 'sondoapp');
+    expect(ctx.sondoapp.upsertUser).toHaveBeenCalledWith(
+      ID,
+      expect.objectContaining(person),
+      2,
+    );
   });
 
   it('removeApp grava no banco do hub antes do DELETE e do PUT', async () => {

@@ -5,6 +5,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { env } from '../../config/env.js';
+import { appUserBody, type AppUser } from '../users/app-user-body.js';
 
 /** Slug do SondoApp na tabela applications. */
 export const SONDOAPP_SLUG = 'sondoapp';
@@ -17,8 +18,6 @@ export const SONDOVIEW_SLUG = 'sondoview';
 
 const TIMEOUT_MS = 5_000; // sem limite, um SondoApp travado prenderia a tela do painel junto.
 
-type SondoAppUser = { name: string; email: string };
-
 /**
  * O SondoApp guarda uma cópia do usuário (admin_center_v3.admin_users, ligado pelo hub_user_id).
  * Daqui só sai quem entra e quem sai: o nível é único, e contratos e grupos são dados no Admin Center do SondoApp.
@@ -29,16 +28,14 @@ export class SondoAppClient {
   private readonly logger = new Logger(SondoAppClient.name);
 
   /** O PUT de lá é upsert: cria o usuário (ou liga um que já existia pelo e-mail), atualiza e reativa. */
-  async upsertUser(id: string, user: SondoAppUser): Promise<void> {
+  async upsertUser(id: string, user: AppUser, level: number): Promise<void> {
     // Variáveis opcionais: sem elas o hub sobe, mas não libera o SondoApp para ninguém.
     if (!env.SONDOAPP_API_URL || !env.SONDOAPP_API_KEY)
       throw new ServiceUnavailableException(
         'O SondoApp não está configurado no hub (SONDOAPP_API_URL e SONDOAPP_API_KEY).',
       );
 
-    if (
-      !(await this.send('PUT', id, { name: user.name, email: user.email }))
-    )
+    if (!(await this.send('PUT', id, appUserBody(user, level))))
       throw new BadGatewayException(
         'O SondoApp não respondeu. Nada foi salvo; tente de novo.',
       );
