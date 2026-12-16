@@ -4,6 +4,10 @@ import { Navigate } from "react-router";
 import { ApiError, hubApi } from "../../lib/api.ts";
 import Banner from "./components/Banner.tsx";
 import Header from "./components/Header.tsx";
+import {
+  AppsGridSkeleton,
+  LauncherPageSkeleton,
+} from "./components/LauncherSkeletons.tsx";
 import MainContent from "./components/MainContent.tsx";
 import Sidebar from "./components/Sidebar.tsx";
 import type { LauncherApp } from "@sondohub/contracts";
@@ -55,7 +59,8 @@ export function LauncherPage() {
         Não foi possível carregar. Recarregue a página.
       </p>
     );
-  if (!me.data) return <p className="p-8 text-slate-500">Carregando…</p>;
+  if (!me.data)
+    return <LauncherPageSkeleton query={query} onQueryChange={setQuery} />;
 
   const appViews = apps.data
     ? sortByOrder(toAppViews(apps.data, favorites), appOrder)
@@ -69,9 +74,7 @@ export function LauncherPage() {
         <div className="mx-auto flex max-w-[1180px] flex-col gap-8">
           <Header query={query} onQueryChange={setQuery} />
 
-          {apps.isPending && (
-            <p className="text-muted-foreground">Carregando aplicativos…</p>
-          )}
+          {apps.isPending && <AppsGridSkeleton />}
           {apps.isError && (
             <p className="text-danger-text">
               Não foi possível carregar os aplicativos.
