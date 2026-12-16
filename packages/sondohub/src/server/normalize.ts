@@ -1,4 +1,6 @@
-import type { HubUserSync } from "../types.js";
+import type { AssistantQuery, HubUserSync } from "../types.js";
+
+const MAX_QUERY_LENGTH = 500; // o hub já corta no mesmo tamanho
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -29,5 +31,29 @@ export function readHubUser(id: unknown, data: unknown): HubUserSync | null {
     email,
     picture: text(fields.picture) || null,
     level: level as number | null,
+  };
+}
+
+/**
+ * Lê a pergunta do assistente do hub. O hub manda hubUserId e e-mail no corpo e também nos headers
+ * x-hub-user-id / x-hub-user-email; o corpo tem prioridade. null = sem hubUserId (UUID) ou sem query.
+ */
+export function readAssistantQuery(
+  data: unknown,
+  header: (name: string) => string | undefined,
+): AssistantQuery | null {
+  const fields = (data && typeof data === "object" ? data : {}) as Record<string, unknown>;
+  const hubUserId = text(fields.hubUserId) || text(header("x-hub-user-id"));
+  const query = text(fields.query).slice(0, MAX_QUERY_LENGTH);
+  if (!isUuid(hubUserId) || !query) return null;
+
+  const level = fields.level;
+  return {
+    hubUserId: hubUserId.toLowerCase(),
+    email: (text(fields.email) || text(header("x-hub-user-email"))).toLowerCase() || null,
+    name: text(fields.name) || null,
+    level: Number.isInteger(level) && (level as number) >= 1 ? (level as number) : null,
+    levelLabel: text(fields.levelLabel) || null,
+    query,
   };
 }

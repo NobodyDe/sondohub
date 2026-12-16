@@ -1,8 +1,9 @@
 import type { JsonWebKey } from "node:crypto";
-import type { RequestHandler } from "express";
+import type { Request, RequestHandler, Response } from "express";
 import type { AssistantQuery, HubUserSync, SondoUser } from "../types.js";
 import { isValidApiKey } from "./api-key.js";
 import { SondohubError } from "./errors.js";
+import { isUuid, readAssistantQuery, readHubUser } from "./normalize.js";
 import { createTokenVerifier } from "./verify-token.js";
 
 declare global {
@@ -83,16 +84,85 @@ export function createSondohub(options: SondohubOptions): Sondohub {
     next();
   };
 
-  const notImplemented = (): RequestHandler => () => {
-    throw new Error("não implementado");
-  };
+  /** Todo handler confere a chave antes de tudo: não dá para montar a rota e esquecer a guarda. */
+  function guarded(
+    run: (req: Request, res: Response) => Promise<void>,
+    onError: (res: Response, error: unknown) => void,
+  ): RequestHandler {
+    return async (req, res) => {
+      if (!hasValidKey(req.get("x-api-key"))) {
+        res.status(401).json({ message: "Chave de API inválida." });
+        return;
+      }
+      try {
+        await run(req, res);
+      } catch (error) {
+        onError(res, error);
+      }
+    };
+  }
+
+  const userError = (res: Response, error: unknown) =>
+    failHandler(res, error, (message) => ({ message }), {
+      message: "Erro ao processar o pedido do SondoHub.",
+    });
+
+  const assistantError = (res: Response, error: unknown) =>
+    failHandler(res, error, (texto) => ({ ok: false, texto }), {
+      ok: false,
+      texto: "Não consegui consultar este app agora.",
+    });
 
   return {
     verifyToken,
     requireUser,
     requireApiKey,
-    handleUpsertUser: notImplemented,
-    handleDeactivateUser: notImplemented,
-    handleAssistantQuery: notImplemented,
+
+    handleUpsertUser: (fn) =>
+      guarded(async (req, res) => {
+        const user = readHubUser(req.params.id, req.body);
+        if (!user) {
+          res.status(400).json({ message: "Envie name e email válidos; o id precisa ser um UUID." });
+          return;
+        }
+        await fn(user);
+        res.status(204).end();
+      }, userError),
+
+    handleDeactivateUser: (fn) =>
+      guarded(async (req, res) => {
+        const { id } = req.params;
+        if (!isUuid(id)) {
+          res.status(400).json({ message: "O id precisa ser um UUID." });
+          return;
+        }
+        await fn(id.toLowerCase());
+        res.status(204).end();
+      }, userError),
+
+    handleAssistantQuery: (fn) =>
+      guarded(async (req, res) => {
+        const query = readAssistantQuery(req.body, (name) => req.get(name));
+        if (!query) {
+          res.status(400).json({ ok: false, texto: "Envie hubUserId (UUID) e query." });
+          return;
+        }
+        res.status(200).json({ ok: true, texto: await fn(query) });
+      }, assistantError),
   };
+}
+
+/** Um 4xx escolhido pelo app (SondohubError) chega ao hub; o resto vira 500 sem detalhe, e o motivo fica no log. */
+function failHandler(
+  res: Response,
+  error: unknown,
+  body: (message: string) => object,
+  fallback: object,
+): void {
+  if (error instanceof SondohubError && error.status >= 400 && error.status < 500) {
+    res.status(error.status).json(body(error.message));
+    return;
+  }
+  console.error("[sondohub] handler falhou:", error);
+  res.status(500).json(fallback);
 }
