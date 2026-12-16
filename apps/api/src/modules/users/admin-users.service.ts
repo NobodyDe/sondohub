@@ -62,12 +62,14 @@ export class AdminUsersService {
     const passwordHash = await argon2.hash(password);
     const id = randomUUID(); // gerado aqui, e não no banco, porque o Gêmeo precisa dele antes do insert.
     const gemeoGrant = apps.find((app) => app.slug === GEMEO_SLUG);
-    if (gemeoGrant) await this.gemeo.upsertUser(id, gemeoGrant.level);
+    if (gemeoGrant) await this.gemeo.upsertUser(id, data, gemeoGrant.level);
     const experienceGrant = apps.find((app) => app.slug === EXPERIENCE_SLUG);
     if (experienceGrant)
       await this.experience.upsertUser(id, data, experienceGrant.level);
-    if (apps.some((app) => SHARED_ROW_SLUGS.includes(app.slug)))
-      await this.sondoapp.upsertUser(id, data);
+    // SondoApp e SondoView dividem a linha de lá: vale o nível do primeiro dos dois que veio no cadastro.
+    const sharedGrant = apps.find((app) => SHARED_ROW_SLUGS.includes(app.slug));
+    if (sharedGrant)
+      await this.sondoapp.upsertUser(id, data, sharedGrant.level);
 
     await this.users.create({ ...data, id, passwordHash }, access);
     return this.getDetail(id);
@@ -92,14 +94,14 @@ export class AdminUsersService {
     const user = await this.getDetail(id); // sem isso, um id inexistente estoura a chave estrangeira (500).
     const app = await this.findApp(slug);
     assertLevelExists(app.levels as AppLevel[], level);
-    if (slug === GEMEO_SLUG) await this.gemeo.upsertUser(id, level);
+    if (slug === GEMEO_SLUG) await this.gemeo.upsertUser(id, user, level);
     if (slug === EXPERIENCE_SLUG)
       await this.experience.upsertUser(id, user, level);
     // Quem já tem o SondoApp já tem a linha ligada e ativa em admin_users: o SondoView não precisa chamar o SondoApp.
     const linhaPronta =
       slug === SONDOVIEW_SLUG && hasAccess(user, SONDOAPP_SLUG);
     if (SHARED_ROW_SLUGS.includes(slug) && !linhaPronta)
-      await this.sondoapp.upsertUser(id, user);
+      await this.sondoapp.upsertUser(id, user, level);
 
     await this.users.upsertAccess(id, app.id, level);
     return this.getDetail(id);
@@ -116,13 +118,17 @@ export class AdminUsersService {
       await this.sondoapp.deactivateUser(id);
       // O DELETE derruba as sessões do SondoApp; o PUT reativa a linha para o SondoView.
       // Se o PUT falhar, só registra: revogar nunca depende do app estar no ar.
-      if (hasAccess(user, SONDOVIEW_SLUG))
-        await this.sondoapp.upsertUser(id, user).catch((error) =>
-          this.logger.error(
-            `Não reativou o usuário ${id} no SondoApp depois de tirar o SondoApp; o SondoView dele para até liberar de novo.`,
-            error,
-          ),
-        );
+      // A linha volta com o nível do SondoView, que é o acesso que sobrou.
+      const sondoview = user.apps.find((a) => a.slug === SONDOVIEW_SLUG);
+      if (sondoview?.hasAccess && sondoview.level !== null)
+        await this.sondoapp
+          .upsertUser(id, user, sondoview.level)
+          .catch((error) =>
+            this.logger.error(
+              `Não reativou o usuário ${id} no SondoApp depois de tirar o SondoApp; o SondoView dele para até liberar de novo.`,
+              error,
+            ),
+          );
     }
     return user;
   }

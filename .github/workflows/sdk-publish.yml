@@ -1,0 +1,70 @@
+name: Publicar @techlab-sp/sondohub
+
+# Só tag: "git tag sondohub-v0.1.0 && git push origin sondohub-v0.1.0".
+# O deploy.yml roda em push na main e não dispara com tag, então publicar nunca sobe o hub junto.
+on:
+  push:
+    tags: ["sondohub-v*"]
+
+jobs:
+  # O pacote roda em apps com Node 22 (Gêmeo, SondoView) e 24 (os outros): a prova de consumo roda nos dois.
+  smoke:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v6
+
+      # Sem "version": a action lê o "packageManager" do package.json (pnpm@12.11.2).
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter @techlab-sp/sondohub build
+      - run: pnpm --filter @techlab-sp/sondohub test
+      # Instala o tarball num projeto ESM e num CommonJS (como o Experience) e valida um token.
+      - run: pnpm --filter @techlab-sp/sondohub smoke
+
+  publish:
+    needs: smoke # só publica o que passou nos dois Nodes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Uma tag que não bate com o package.json publicaria uma versão diferente da que a tag promete.
+      - name: Tag igual à versão
+        run: |
+          VERSION=$(node -p "require('./packages/sondohub/package.json').version")
+          [ "$GITHUB_REF_NAME" = "sondohub-v$VERSION" ] || { echo "::error::A tag $GITHUB_REF_NAME não bate com a versão $VERSION do package.json."; exit 1; }
+
+      - run: pnpm --filter @techlab-sp/sondohub build
+
+      # O pacote é da org TechLab-sp e este repo é de outra conta: o GITHUB_TOKEN daqui não publica lá.
+      # O token mora na configuração do usuário, não num .npmrc do projeto: o pnpm ignora credencial
+      # vinda de variável num .npmrc de projeto (aula 14). Pelo env, e não ${{ }} direto no script:
+      # o valor nunca vira texto de comando.
+      - name: Token do GitHub Packages
+        run: pnpm config set "//npm.pkg.github.com/:_authToken" "$NODE_AUTH_TOKEN"
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.TECHLAB_PACKAGES_TOKEN }}
+
+      # --no-git-checks: na tag o HEAD fica destacado, e o pnpm recusaria publicar fora de uma branch.
+      # O registry vem do publishConfig do package.json. Uma versão publicada nunca é sobrescrita.
+      - run: pnpm --filter @techlab-sp/sondohub publish --no-git-checks

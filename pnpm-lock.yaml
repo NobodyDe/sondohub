@@ -460,6 +460,9 @@ importers:
 
   packages/contracts:
     dependencies:
+      '@techlab-sp/sondohub':
+        specifier: workspace:*
+        version: link:../sondohub
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -483,6 +486,33 @@ importers:
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
+
+  packages/sondohub:
+    devDependencies:
+      '@types/express':
+        specifier: ^5.0.6
+        version: 5.0.6
+      '@types/node':
+        specifier: ^24.13.3
+        version: 24.19.2
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
+      jose:
+        specifier: ^6.2.12
+        version: 6.2.12
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vite:
+        specifier: ^8.3.0
+        version: 8.3.4(@types/node@24.19.2)(jiti@2.7.0)
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.11(@types/node@24.19.2)(@vitest/coverage-v8@4.1.11)(vite@8.3.4(@types/node@24.19.2)(jiti@2.7.0))
 
 packages:
 

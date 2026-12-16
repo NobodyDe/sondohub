@@ -13,30 +13,9 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
-/** O usuário dentro de um app: é o que vai no access token. */
-export type SondoUser = {
-  id: string;
-  name: string;
-  email: string;
-  picture: string | null;
-  level: number;
-};
-
-/** Um app no launcher. */
-export type LauncherApp = {
-  slug: string;
-  name: string;
-  description: string;
-  iconUrl: string;
-  url: string;
-};
-
-/** Resposta de POST /api/sso/token. */
-export type TokenResponse = {
-  accessToken: string;
-  expiresIn: number;
-  user: SondoUser;
-};
+// O que os apps recebem do hub mora no pacote que eles instalam: uma definição só, dos dois lados.
+import type { LauncherApp } from "@techlab-sp/sondohub";
+export type { LauncherApp, SondoUser, TokenResponse } from "@techlab-sp/sondohub";
 
 /** Cargo do usuário no hub. Espelha o enum UserRole do Prisma. */
 /** Resposta de GET /api/me (perfil no hub). */

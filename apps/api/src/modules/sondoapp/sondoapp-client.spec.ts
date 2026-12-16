@@ -34,9 +34,9 @@ describe('SondoAppClient', () => {
     env.SONDOAPP_API_KEY = 'sk_sondo_x';
   });
 
-  it('PUT com a chave, só nome e e-mail no corpo', async () => {
+  it('PUT com a chave e o corpo completo', async () => {
     stubFetch({});
-    await new SondoAppClient().upsertUser(ID, { ...user, id: 'x' } as never);
+    await new SondoAppClient().upsertUser(ID, { ...user, id: 'x' } as never, 1);
 
     const [url, init] = vi.mocked(fetch).mock.calls[0];
     expect(url).toBe(`http://sondoapp.test/api/sondohub/users/${ID}`);
@@ -44,13 +44,17 @@ describe('SondoAppClient', () => {
     expect((init?.headers as Record<string, string>)['x-api-key']).toBe(
       'sk_sondo_x',
     );
-    expect(JSON.parse(init?.body as string)).toEqual(user);
+    expect(JSON.parse(init?.body as string)).toEqual({
+      ...user,
+      picture: null,
+      level: 1,
+    });
   });
 
   it('SondoApp recusou: 502, para o hub não salvar', async () => {
     stubFetch({ ok: false, status: 409 });
     await expect(
-      new SondoAppClient().upsertUser(ID, user),
+      new SondoAppClient().upsertUser(ID, user, 1),
     ).rejects.toBeInstanceOf(BadGatewayException);
   });
 
@@ -58,7 +62,7 @@ describe('SondoAppClient', () => {
     stubFetch({});
     env.SONDOAPP_API_KEY = undefined;
     await expect(
-      new SondoAppClient().upsertUser(ID, user),
+      new SondoAppClient().upsertUser(ID, user, 1),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
     expect(fetch).not.toHaveBeenCalled();
   });
