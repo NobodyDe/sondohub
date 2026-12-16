@@ -34,7 +34,6 @@
   },
   "scripts": {
     "build": "vite build && tsc -p tsconfig.build.json && node -e \"require('node:fs').cpSync('node_modules/jose/LICENSE.md', 'dist/jose.LICENSE.md')\"",
-    "dev": "vite build --watch",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "smoke": "node scripts/smoke.mjs"
