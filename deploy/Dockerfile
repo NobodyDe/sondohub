@@ -21,8 +21,9 @@ RUN pnpm fetch
 COPY . .
 RUN pnpm install --frozen-lockfile --offline
 
-# O contracts vem primeiro porque a api e o hub importam o dist/ dele.
-RUN pnpm --filter @sondohub/contracts build \
+# O contracts vem primeiro porque a api e o hub importam o dist/ dele. O "..." builda antes o que ele usa
+# (o @techlab-sp/sondohub, de onde vêm os tipos dos apps).
+RUN pnpm --filter "@sondohub/contracts..." build \
  && pnpm --filter api exec prisma generate \
  && pnpm --filter api build \
  && pnpm --filter hub build
