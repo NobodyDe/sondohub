@@ -71,6 +71,20 @@ describe("requireUser", () => {
     expect(res.body).toEqual({ message: "Login pelo SondoHub não configurado." });
   });
 
+  // O jose pula a checagem de aud quando audience é undefined: um token de outro app passaria.
+  it.each([
+    ["undefined", undefined],
+    ["vazio", "  "],
+  ])("audience %s: 503 e nenhum token passa, nem o de outro app", async (_, audience) => {
+    const sondo = createSondohub({ audience: audience as never, hubUrl: HUB_URL, jwks: hub.jwks });
+    const res = fakeRes();
+    const next = fakeNext();
+    await sondo.requireUser(bearer(`Bearer ${await hub.signToken({}, { aud: "outro-app" })}`), res, next);
+    expect(res.statusCode).toBe(503);
+    expect(res.body).toEqual({ message: "Login pelo SondoHub não configurado." });
+    expect(next).not.toHaveBeenCalled();
+  });
+
   it("hubUrl lido na 1ª chamada, não na criação", async () => {
     delete process.env.HUB_URL;
     const sondo = createSondohub({ audience: "app", jwks: hub.jwks });

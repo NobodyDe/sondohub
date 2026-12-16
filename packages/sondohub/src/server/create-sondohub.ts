@@ -44,7 +44,8 @@ export function createSondohub(options: SondohubOptions): Sondohub {
   function verifyToken(token: string): Promise<SondoUser> {
     if (!verifier) {
       const hubUrl = options.hubUrl ?? process.env.HUB_URL;
-      if (!hubUrl?.trim())
+      // Sem audience o jose não confere o aud, e o token de qualquer outro app passaria: fecha em vez de abrir.
+      if (!hubUrl?.trim() || !options.audience?.trim())
         return Promise.reject(new SondohubError(503, "Login pelo SondoHub não configurado."));
       verifier = createTokenVerifier({ audience: options.audience, hubUrl, jwks: options.jwks });
     }
