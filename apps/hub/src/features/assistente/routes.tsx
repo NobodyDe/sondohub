@@ -1,13 +1,21 @@
 import type { RouteObject } from "react-router";
-import { AssistenteMemoriasPage } from "./pages/AssistenteMemoriasPage.tsx";
-import { AssistentePerguntasPage } from "./pages/AssistentePerguntasPage.tsx";
-import { AssistenteRegrasPage } from "./pages/AssistenteRegrasPage.tsx";
-import { AssistenteSettingsPage } from "./pages/AssistenteSettingsPage.tsx";
 
 /** Telas pessoais do assistente (/assistente/*). As de administração entram em features/admin/routes.tsx. */
 export const assistenteRoutes: RouteObject[] = [
-  { path: "/assistente", element: <AssistenteSettingsPage /> },
-  { path: "/assistente/regras", element: <AssistenteRegrasPage /> },
-  { path: "/assistente/memorias", element: <AssistenteMemoriasPage /> },
-  { path: "/assistente/perguntas", element: <AssistentePerguntasPage /> },
+  {
+    path: "/assistente",
+    lazy: () => import("./pages/AssistenteSettingsPage.tsx").then((m) => ({ Component: m.AssistenteSettingsPage })),
+  },
+  {
+    path: "/assistente/regras",
+    lazy: () => import("./pages/AssistenteRegrasPage.tsx").then((m) => ({ Component: m.AssistenteRegrasPage })),
+  },
+  {
+    path: "/assistente/memorias",
+    lazy: () => import("./pages/AssistenteMemoriasPage.tsx").then((m) => ({ Component: m.AssistenteMemoriasPage })),
+  },
+  {
+    path: "/assistente/perguntas",
+    lazy: () => import("./pages/AssistentePerguntasPage.tsx").then((m) => ({ Component: m.AssistentePerguntasPage })),
+  },
 ];
