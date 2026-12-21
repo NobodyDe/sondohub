@@ -21,7 +21,7 @@ function setup(after: string[] = []) {
     create: vi.fn(async () => void order.push('insert')),
     upsertAccess: vi.fn(async () => void order.push('upsertAccess')),
     deleteAccess: vi.fn(async () => void order.push('deleteAccess')),
-    delete: vi.fn(async () => undefined),
+    delete: vi.fn(async () => void order.push('delete')),
     findDetail: vi.fn(async () => detail(...after)),
   };
   const apps = {
@@ -220,6 +220,6 @@ describe('AdminUsersService: CCO Techlab', () => {
   it('excluir quem tinha cco-techlab desativa no CCO depois do delete', async () => {
     const { service, order } = setup(['cco-techlab']);
     await service.remove('outro', ID);
-    expect(order).toEqual(['CCO DELETE']);
+    expect(order).toEqual(['delete', 'CCO DELETE']);
   });
 });
