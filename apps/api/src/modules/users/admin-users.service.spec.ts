@@ -15,11 +15,12 @@ const detail = (...slugs: string[]) => ({
 
 function setup(after: string[] = []) {
   const calls: string[] = [];
+  const order: string[] = []; // CCO e gravações do banco, na ordem em que aconteceram.
   const users = {
     existsByEmail: vi.fn(async () => false),
-    create: vi.fn(async () => undefined),
-    upsertAccess: vi.fn(async () => undefined),
-    deleteAccess: vi.fn(async () => undefined),
+    create: vi.fn(async () => void order.push('insert')),
+    upsertAccess: vi.fn(async () => void order.push('upsertAccess')),
+    deleteAccess: vi.fn(async () => void order.push('deleteAccess')),
     delete: vi.fn(async () => undefined),
     findDetail: vi.fn(async () => detail(...after)),
   };
@@ -37,14 +38,19 @@ function setup(after: string[] = []) {
     upsertUser: vi.fn(async () => void calls.push('PUT')),
     deactivateUser: vi.fn(async () => void calls.push('DELETE')),
   };
+  const cco = {
+    upsertUser: vi.fn(async () => void order.push('CCO PUT')),
+    deactivateUser: vi.fn(async () => void order.push('CCO DELETE')),
+  };
   const service = new AdminUsersService(
     users as never,
     apps as never,
     {} as never,
     {} as never,
     sondoapp as never,
+    cco as never,
   );
-  return { service, users, sondoapp, calls };
+  return { service, users, sondoapp, cco, calls, order };
 }
 const grant = (slug: string) => ({ slug, level: 1 });
 const input = (...slugs: string[]) =>
@@ -182,5 +188,38 @@ describe('AdminUsersService: SondoApp e SondoView', () => {
     );
     await ctx.service.removeApp(ID, 'sondoapp');
     expect(ctx.calls).toEqual(['deleteAccess', 'DELETE', 'PUT']);
+  });
+});
+
+describe('AdminUsersService: CCO Techlab', () => {
+  it('criar com cco-techlab chama o PUT do CCO antes do insert', async () => {
+    const { service, order } = setup(['cco-techlab']);
+    await service.create(input('cco-techlab'));
+    expect(order).toEqual(['CCO PUT', 'insert']);
+  });
+
+  it('liberar cco-techlab chama o PUT antes de gravar o acesso', async () => {
+    const { service, order } = setup(['cco-techlab']);
+    await service.setAppLevel(ID, 'cco-techlab', 1);
+    expect(order).toEqual(['CCO PUT', 'upsertAccess']);
+  });
+
+  it('tirar cco-techlab grava antes e chama o DELETE do CCO', async () => {
+    const { service, order } = setup([]);
+    await service.removeApp(ID, 'cco-techlab');
+    expect(order).toEqual(['deleteAccess', 'CCO DELETE']);
+  });
+
+  it('CCO fora do ar ao liberar: nada é gravado', async () => {
+    const { service, cco, users } = setup([]);
+    cco.upsertUser.mockRejectedValue(new BadGatewayException());
+    await expect(service.setAppLevel(ID, 'cco-techlab', 1)).rejects.toThrow();
+    expect(users.upsertAccess).not.toHaveBeenCalled();
+  });
+
+  it('excluir quem tinha cco-techlab desativa no CCO depois do delete', async () => {
+    const { service, order } = setup(['cco-techlab']);
+    await service.remove('outro', ID);
+    expect(order).toEqual(['CCO DELETE']);
   });
 });

@@ -15,6 +15,7 @@ import type {
   UpdateUserInput,
 } from '@sondohub/contracts';
 import { AppsRepository } from '../apps/apps.repository.js';
+import { CcoClient, isCcoSlug } from '../cco/cco-client.js';
 import { GEMEO_SLUG, GemeoClient } from '../gemeo/gemeo-client.js';
 import {
   EXPERIENCE_SLUG,
@@ -27,7 +28,7 @@ import {
 } from '../sondoapp/sondoapp-client.js';
 import { UsersRepository } from './users.repository.js';
 
-// Gêmeo, Experience, SondoApp e SondoView seguem a mesma regra.
+// Gêmeo, Experience, SondoApp, SondoView e CCO seguem a mesma regra.
 // Liberar: app ANTES do banco. Se ele falhar, nada foi salvo e o Master só repete a ação;
 // na ordem inversa, o hub liberaria alguém que o Gêmeo não conhece.
 // Tirar: banco ANTES do Gêmeo. Revogar acesso não pode depender do Gêmeo estar no ar.
@@ -42,6 +43,7 @@ export class AdminUsersService {
     private readonly gemeo: GemeoClient,
     private readonly experience: ExperienceClient,
     private readonly sondoapp: SondoAppClient,
+    private readonly cco: CcoClient,
   ) {}
 
   async getDetail(id: string): Promise<AdminUserDetail> {
@@ -70,6 +72,8 @@ export class AdminUsersService {
     const sharedGrant = apps.find((app) => SHARED_ROW_SLUGS.includes(app.slug));
     if (sharedGrant)
       await this.sondoapp.upsertUser(id, data, sharedGrant.level);
+    for (const { slug, level } of apps)
+      if (isCcoSlug(slug)) await this.cco.upsertUser(slug, id, data, level);
 
     await this.users.create({ ...data, id, passwordHash }, access);
     return this.getDetail(id);
@@ -102,6 +106,7 @@ export class AdminUsersService {
       slug === SONDOVIEW_SLUG && hasAccess(user, SONDOAPP_SLUG);
     if (SHARED_ROW_SLUGS.includes(slug) && !linhaPronta)
       await this.sondoapp.upsertUser(id, user, level);
+    if (isCcoSlug(slug)) await this.cco.upsertUser(slug, id, user, level);
 
     await this.users.upsertAccess(id, app.id, level);
     return this.getDetail(id);
@@ -112,6 +117,7 @@ export class AdminUsersService {
     await this.users.deleteAccess(id, app.id);
     if (slug === GEMEO_SLUG) await this.gemeo.deleteUser(id);
     if (slug === EXPERIENCE_SLUG) await this.experience.deactivateUser(id);
+    if (isCcoSlug(slug)) await this.cco.deactivateUser(slug, id);
     const user = await this.getDetail(id); // depois do deleteAccess, para saber o que sobrou; o 404 do usuário sai de graça.
     // Tirar o SondoView nunca chama o SondoApp: a linha pode ser a senha que a pessoa já tinha lá.
     if (slug === SONDOAPP_SLUG) {
@@ -141,6 +147,9 @@ export class AdminUsersService {
     if (hasAccess(user, EXPERIENCE_SLUG))
       await this.experience.deactivateUser(id);
     if (hasAccess(user, SONDOAPP_SLUG)) await this.sondoapp.deactivateUser(id);
+    for (const { slug } of user.apps)
+      if (isCcoSlug(slug) && hasAccess(user, slug))
+        await this.cco.deactivateUser(slug, id);
   }
 
   private async findApp(slug: string) {

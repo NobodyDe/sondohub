@@ -17,6 +17,9 @@ const envSchema = z.object({
   // "KEY=" no .env chega como "": tratado como ausente, senão o zod derrubaria o boot.
   SONDOAPP_API_URL: z.preprocess((v) => v || undefined, z.url().optional()),
   SONDOAPP_API_KEY: z.preprocess((v) => v || undefined, z.string().optional()),
+  // CCO Techlab: mesmo padrão do SondoApp (sem elas, liberar o CCO dá 503).
+  CCO_API_URL: z.preprocess((v) => v || undefined, z.url().optional()),
+  CCO_API_KEY: z.preprocess((v) => v || undefined, z.string().optional()),
   AZURE_MAIL_TENANT_ID: z.string().min(1),
   AZURE_MAIL_CLIENT_ID: z.string().min(1),
   AZURE_MAIL_CLIENT_SECRET: z.string().min(1),

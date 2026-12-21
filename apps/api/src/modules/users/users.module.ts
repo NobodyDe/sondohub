@@ -6,6 +6,7 @@ import { AdminUsersService } from './admin-users.service.js';
 import { AppsModule } from '../apps/apps.module.js';
 import { GemeoModule } from '../gemeo/gemeo.module.js';
 import { ExperienceModule } from '../experience/experience.module.js';
+import { CcoModule } from '../cco/cco.module.js';
 import { SondoAppModule } from '../sondoapp/sondoapp.module.js';
 
 @Module({
@@ -15,6 +16,7 @@ import { SondoAppModule } from '../sondoapp/sondoapp.module.js';
     GemeoModule,
     ExperienceModule,
     SondoAppModule,
+    CcoModule,
   ],
   controllers: [AdminUsersController],
   providers: [UsersRepository, AdminUsersService],
