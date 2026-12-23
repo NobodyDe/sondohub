@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { hubApi } from "@/lib/api.ts";
 import { useDebounceByKey } from "@/lib/use-debounce-by-key.ts";
 import { cn } from "@/lib/utils.ts";
@@ -34,7 +35,7 @@ export function UsersListPage() {
   const [pageSize, setPageSize] = useState<UserPageSize>(10);
   const debounce = useDebounceByKey(SEARCH_DEBOUNCE_MS);
   const page = useUsersPage({ filter, q: search, take: pageSize });
-  const { data: summary } = useQuery({
+  const { data: summary, isPending: isSummaryPending } = useQuery({
     queryKey: [...USERS_LIST_KEY, "summary"],
     queryFn: hubApi.adminUsersSummary,
     staleTime: USERS_STALE_MS,
@@ -58,9 +59,19 @@ export function UsersListPage() {
       <header className="flex flex-wrap items-end justify-between gap-5">
         <div className="flex flex-col gap-2">
           <h1 className="text-4xl font-extrabold tracking-tight">Usuários</h1>
-          <p className="text-[15px] text-muted-foreground">
-            {summary ? summarize(summary) : " "}
-          </p>
+          {isSummaryPending ? (
+            <div
+              className="flex h-[22.5px] items-center"
+              aria-busy="true"
+              aria-label="Carregando resumo de usuários"
+            >
+              <Skeleton className="h-4 w-64" />
+            </div>
+          ) : (
+            <p className="text-[15px] text-muted-foreground">
+              {summary ? summarize(summary) : "\u00A0"}
+            </p>
+          )}
         </div>
         <Link
           to="/admin/usuarios/novo"
@@ -78,27 +89,26 @@ export function UsersListPage() {
         onQueryChange={changeQuery}
       />
 
-      {page.isPending ? (
-        <p className="text-muted-foreground">Carregando usuários…</p>
-      ) : (
-        // Esmaece a página atual enquanto a próxima chega, em vez de piscar a tabela vazia.
-        <div className={cn("transition-opacity", page.isChangingPage && "opacity-60")}>
-          <UsersTable
-            users={page.users}
-            footer={
-              <UsersPagination
-                pageNumber={page.pageNumber}
-                hasPrevious={page.hasPrevious}
-                hasNext={page.hasNext}
-                onPrevious={page.goPrevious}
-                onNext={page.goNext}
-                pageSize={pageSize}
-                onPageSizeChange={setPageSize}
-              />
-            }
-          />
-        </div>
-      )}
+      {/* Esmaece a página atual enquanto a próxima chega, em vez de piscar a tabela vazia. */}
+      <div className={cn("transition-opacity", page.isChangingPage && "opacity-60")}>
+        <UsersTable
+          users={page.users}
+          isLoading={page.isPending}
+          skeletonRows={10}
+          footer={
+            <UsersPagination
+              pageNumber={page.pageNumber}
+              hasPrevious={page.hasPrevious}
+              hasNext={page.hasNext}
+              onPrevious={page.goPrevious}
+              onNext={page.goNext}
+              pageSize={pageSize}
+              onPageSizeChange={setPageSize}
+              disabled={page.isPending}
+            />
+          }
+        />
+      </div>
     </div>
   );
 }

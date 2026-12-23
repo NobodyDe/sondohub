@@ -1,19 +1,32 @@
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { Skeleton } from "@/components/ui/skeleton.tsx";
 import UserAvatar from "@/components/UserAvatar.tsx";
 import { cn } from "@/lib/utils.ts";
 import { ROLES } from "../roles.ts";
 import type { AdminUser, AdminUserApp } from "@sondohub/contracts";
 
 const APP_COLORS = ["bg-g-deep", "bg-g-royal", "bg-g-azure"];
+const DEFAULT_SKELETON_ROWS = 10;
+const NAME_WIDTHS = ["w-36", "w-44", "w-32", "w-40", "w-36"];
+const EMAIL_WIDTHS = ["w-48", "w-56", "w-44", "w-52", "w-48"];
+const ROLE_WIDTHS = ["w-16", "w-20", "w-24", "w-16", "w-20"];
+const APP_ICON_COUNTS = [2, 3, 1, 2, 2];
 
 type UsersTableProps = {
   users: AdminUser[];
+  isLoading?: boolean;
+  skeletonRows?: number;
   footer?: ReactNode; // ex.: paginação, desenhada dentro da moldura da tabela
 };
 
-export default function UsersTable({ users, footer }: UsersTableProps) {
+export default function UsersTable({
+  users,
+  isLoading = false,
+  skeletonRows = DEFAULT_SKELETON_ROWS,
+  footer,
+}: UsersTableProps) {
   return (
     <div className="overflow-x-auto rounded-2xl border border-line-subtle bg-sidebar">
       <table className="w-full min-w-[680px] border-collapse text-left">
@@ -28,14 +41,19 @@ export default function UsersTable({ users, footer }: UsersTableProps) {
             </th>
           </tr>
         </thead>
-        <tbody>
-          {users.map((user) => (
-            <UserRow key={user.id} user={user} />
-          ))}
+        <tbody
+          aria-busy={isLoading || undefined}
+          aria-label={isLoading ? "Carregando usuários" : undefined}
+        >
+          {isLoading
+            ? Array.from({ length: skeletonRows }, (_, index) => (
+                <UserRowSkeleton key={index} index={index} />
+              ))
+            : users.map((user) => <UserRow key={user.id} user={user} />)}
         </tbody>
       </table>
 
-      {users.length === 0 && (
+      {!isLoading && users.length === 0 && (
         <p className="px-5 py-10 text-center text-sm text-muted-foreground">Nenhum usuário encontrado.</p>
       )}
 
@@ -104,5 +122,53 @@ function AppsSummary({ apps }: { apps: AdminUserApp[] }) {
       </div>
       <span className="ml-1.5 text-[13px] text-ink-body">{apps.length === 1 ? "1 app" : `${apps.length} apps`}</span>
     </div>
+  );
+}
+
+/** Linha skeleton com as mesmas alturas e colunas de UserRow para evitar salto de layout. */
+function UserRowSkeleton({ index }: { index: number }) {
+  const iconCount = APP_ICON_COUNTS[index % APP_ICON_COUNTS.length];
+
+  return (
+    <tr className="border-b border-line-divider/60 last:border-b-0">
+      <td className="px-5 py-3.5">
+        <div className="flex items-center gap-3">
+          <Skeleton className="size-9 shrink-0 rounded-full" />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <div className="flex h-5 items-center">
+              <Skeleton className={cn("h-3.5", NAME_WIDTHS[index % NAME_WIDTHS.length])} />
+            </div>
+            <div className="flex h-[19.5px] items-center">
+              <Skeleton className={cn("h-3", EMAIL_WIDTHS[index % EMAIL_WIDTHS.length])} />
+            </div>
+          </div>
+        </div>
+      </td>
+      <td className="px-5 py-3.5">
+        <Skeleton className={cn("h-6 rounded-full", ROLE_WIDTHS[index % ROLE_WIDTHS.length])} />
+      </td>
+      <td className="px-5 py-3.5">
+        <div className="flex items-center gap-2.5">
+          <div className="flex">
+            {Array.from({ length: iconCount }, (_, iconIndex) => (
+              <Skeleton
+                key={iconIndex}
+                className="-mr-1.5 size-[22px] rounded-[7px] border-2 border-sidebar"
+              />
+            ))}
+          </div>
+          <Skeleton className="ml-1.5 h-3.5 w-12" />
+        </div>
+      </td>
+      <td className="px-5 py-3.5">
+        <div className="flex items-center gap-2">
+          <Skeleton className="size-2 rounded-full" />
+          <Skeleton className="h-3.5 w-11" />
+        </div>
+      </td>
+      <td className="px-5 py-3.5">
+        <Skeleton className="size-[18px] rounded" />
+      </td>
+    </tr>
   );
 }
