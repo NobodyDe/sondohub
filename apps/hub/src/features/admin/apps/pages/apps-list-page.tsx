@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Link } from "react-router";
+import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { hubApi } from "@/lib/api.ts";
 import AppsTable from "../components/AppsTable.tsx";
 
 export function AppsListPage() {
-  const { data: apps = [] } = useQuery({
+  const { data: apps = [], isPending } = useQuery({
     queryKey: ["admin", "apps"],
     queryFn: hubApi.adminApps,
   });
@@ -18,9 +19,19 @@ export function AppsListPage() {
           <h1 className="text-4xl font-extrabold tracking-tight">
             Catálogo de aplicativos
           </h1>
-          <p className="text-[15px] text-muted-foreground">
-            {activeCount} de {apps.length} disponíveis para as pessoas
-          </p>
+          {isPending ? (
+            <div
+              className="flex h-[22.5px] items-center"
+              aria-busy="true"
+              aria-label="Carregando resumo de aplicativos"
+            >
+              <Skeleton className="h-4 w-64" />
+            </div>
+          ) : (
+            <p className="text-[15px] text-muted-foreground">
+              {activeCount} de {apps.length} disponíveis para as pessoas
+            </p>
+          )}
         </div>
         <Link
           to="/admin/aplicativos/novo"
@@ -31,7 +42,7 @@ export function AppsListPage() {
         </Link>
       </header>
 
-      <AppsTable apps={apps} />
+      <AppsTable apps={apps} isLoading={isPending} skeletonRows={10} />
     </div>
   );
 }
