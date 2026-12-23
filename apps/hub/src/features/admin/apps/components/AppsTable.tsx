@@ -1,10 +1,28 @@
 import type { AdminApp, AppLevel } from "@sondohub/contracts";
 import { ChevronRight } from "lucide-react";
 import { Link } from "react-router";
+import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { cn } from "@/lib/utils.ts";
 import AppIcon from "./AppIcon.tsx";
 
-export default function AppsTable({ apps }: { apps: AdminApp[] }) {
+const DEFAULT_SKELETON_ROWS = 10;
+const NAME_WIDTHS = ["w-32", "w-40", "w-28", "w-36", "w-32"];
+const URL_WIDTHS = ["w-48", "w-56", "w-44", "w-52", "w-48"];
+const LEVEL_COUNTS = [3, 2, 3, 2, 4];
+const LEVEL_WIDTHS = ["w-14", "w-16", "w-20", "w-14"];
+const PEOPLE_WIDTHS = ["w-16", "w-20", "w-16", "w-18", "w-20"];
+
+type AppsTableProps = {
+  apps: AdminApp[];
+  isLoading?: boolean;
+  skeletonRows?: number;
+};
+
+export default function AppsTable({
+  apps,
+  isLoading = false,
+  skeletonRows = DEFAULT_SKELETON_ROWS,
+}: AppsTableProps) {
   return (
     <div className="overflow-x-auto rounded-2xl border border-line-subtle bg-sidebar">
       <table className="w-full min-w-[720px] border-collapse text-left">
@@ -19,14 +37,19 @@ export default function AppsTable({ apps }: { apps: AdminApp[] }) {
             </th>
           </tr>
         </thead>
-        <tbody>
-          {apps.map((app) => (
-            <AppRow key={app.id} app={app} />
-          ))}
+        <tbody
+          aria-busy={isLoading || undefined}
+          aria-label={isLoading ? "Carregando aplicativos" : undefined}
+        >
+          {isLoading
+            ? Array.from({ length: skeletonRows }, (_, index) => (
+                <AppRowSkeleton key={index} index={index} />
+              ))
+            : apps.map((app) => <AppRow key={app.id} app={app} />)}
         </tbody>
       </table>
 
-      {apps.length === 0 && (
+      {!isLoading && apps.length === 0 && (
         <p className="px-5 py-10 text-center text-sm text-muted-foreground">
           Nenhum aplicativo ainda. Cadastre o primeiro em “Novo aplicativo”.
         </p>
@@ -102,5 +125,59 @@ function LevelsSummary({ levels }: { levels: AppLevel[] }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+/** Linha skeleton com as mesmas alturas e colunas de AppRow para evitar salto de layout. */
+function AppRowSkeleton({ index }: { index: number }) {
+  const levelCount = LEVEL_COUNTS[index % LEVEL_COUNTS.length];
+
+  return (
+    <tr className="border-b border-line-divider/60 last:border-b-0">
+      <td className="px-5 py-3.5">
+        <div className="flex items-center gap-3">
+          <Skeleton className="size-9 shrink-0 rounded-[10px]" />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <div className="flex h-5 items-center">
+              <Skeleton
+                className={cn("h-3.5", NAME_WIDTHS[index % NAME_WIDTHS.length])}
+              />
+            </div>
+            <div className="flex h-[19.5px] items-center">
+              <Skeleton
+                className={cn("h-3", URL_WIDTHS[index % URL_WIDTHS.length])}
+              />
+            </div>
+          </div>
+        </div>
+      </td>
+      <td className="px-5 py-3.5">
+        <div className="flex flex-wrap gap-1">
+          {Array.from({ length: levelCount }, (_, levelIndex) => (
+            <Skeleton
+              key={levelIndex}
+              className={cn(
+                "h-[22px] rounded-md",
+                LEVEL_WIDTHS[(index + levelIndex) % LEVEL_WIDTHS.length],
+              )}
+            />
+          ))}
+        </div>
+      </td>
+      <td className="px-5 py-3.5">
+        <Skeleton
+          className={cn("h-3.5", PEOPLE_WIDTHS[index % PEOPLE_WIDTHS.length])}
+        />
+      </td>
+      <td className="px-5 py-3.5">
+        <div className="flex items-center gap-2">
+          <Skeleton className="size-2 rounded-full" />
+          <Skeleton className="h-3.5 w-11" />
+        </div>
+      </td>
+      <td className="px-5 py-3.5">
+        <Skeleton className="size-[18px] rounded" />
+      </td>
+    </tr>
   );
 }
