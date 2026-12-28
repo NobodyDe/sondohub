@@ -7,7 +7,6 @@ import {
   CircleHelp,
   LayoutDashboard,
   LayoutGrid,
-  Star,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -29,7 +28,6 @@ type NavItem = { to: string; label: string; icon: LucideIcon };
 
 const NAV_ITEMS: NavItem[] = [
   { to: "/", label: "Aplicativos", icon: LayoutGrid },
-  { to: "/favoritos", label: "Favoritos", icon: Star },
 ];
 
 const ADMIN_ITEMS: NavItem[] = [
