@@ -6,7 +6,7 @@ import { SIDEBAR_COLLAPSED_WIDTH } from "../sidebar-width.ts";
 import Header from "./Header.tsx";
 
 const SKELETON_CARD_COUNT = 4;
-const SKELETON_NAV_COUNT = 3;
+const SKELETON_NAV_COUNT = 2;
 
 /** Grade de skeletons com o mesmo tamanho dos AppCards para evitar salto de layout. */
 export function AppsGridSkeleton() {
