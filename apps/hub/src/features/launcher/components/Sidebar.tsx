@@ -7,12 +7,22 @@ import {
   CircleHelp,
   LayoutDashboard,
   LayoutGrid,
+  Menu,
   Users,
+  X,
   type LucideIcon,
 } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type MouseEvent, type ReactNode, useState } from "react";
 import { NavLink } from "react-router";
 import UserAvatar from "../../../components/UserAvatar.tsx";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from "../../../components/ui/sheet.tsx";
+import { useIsMobile } from "../../../hooks/use-mobile.ts";
 import { cn } from "../../../lib/utils.ts";
 import { usePreferencesStore } from "../../../stores/preferences-store.ts";
 import { trackAppClick } from "../track-app-click.ts";
@@ -48,12 +58,74 @@ export default function Sidebar({ profile, recentApps = [] }: SidebarProps) {
   const collapsed = width === SIDEBAR_COLLAPSED_WIDTH;
 
   return (
-    <aside
-      // Variável CSS em vez de style.width: no celular a sidebar continua ocupando a largura toda.
-      style={{ "--sidebar-w": `${width}px` } as CSSProperties}
-      className="relative flex w-full shrink-0 flex-col gap-7 border-sidebar-border bg-sidebar px-4 py-5 text-sidebar-foreground md:sticky md:top-0 md:h-svh md:w-(--sidebar-w) md:border-r"
-    >
-      <Brand collapsed={collapsed} />
+    <>
+      <MobileMenu profile={profile} recentApps={recentApps} />
+      <aside
+        style={{ "--sidebar-w": `${width}px` } as CSSProperties}
+        className="sticky top-0 hidden h-svh w-(--sidebar-w) shrink-0 flex-col gap-7 border-r border-sidebar-border bg-sidebar px-4 py-5 text-sidebar-foreground md:flex"
+      >
+        <Brand collapsed={collapsed} />
+        <SidebarBody profile={profile} recentApps={recentApps} collapsed={collapsed} />
+
+        <ResizeHandle onResize={(x) => setWidth(widthFromPointer(x))} />
+        <CollapseButton
+          collapsed={collapsed}
+          onToggle={() =>
+            setWidth(collapsed ? SIDEBAR_MAX_WIDTH : SIDEBAR_COLLAPSED_WIDTH)
+          }
+        />
+      </aside>
+    </>
+  );
+}
+
+const MOBILE_ICON_BUTTON =
+  "flex size-11 shrink-0 items-center justify-center rounded-[10px] text-ink-nav transition-colors hover:bg-hover-strong hover:text-foreground";
+
+/** No celular a sidebar vira uma barra no topo, e o hambúrguer abre o menu numa gaveta. */
+function MobileMenu({ profile, recentApps }: Required<SidebarProps>) {
+  const isMobile = useIsMobile();
+  const [open, setOpen] = useState(false);
+
+  // Vale também para os links do menu da conta e da ajuda: o clique deles sobe até aqui pela árvore do React.
+  function closeOnLink(event: MouseEvent) {
+    if ((event.target as Element).closest("a")) setOpen(false);
+  }
+
+  return (
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-1 border-b border-sidebar-border bg-sidebar px-2 md:hidden">
+      {/* isMobile: girar o aparelho para uma tela larga fecha a gaveta. */}
+      <Sheet open={open && isMobile} onOpenChange={setOpen}>
+        <SheetTrigger aria-label="Abrir menu" className={MOBILE_ICON_BUTTON}>
+          <Menu className="size-5" aria-hidden />
+        </SheetTrigger>
+        <SheetContent
+          side="left"
+          showCloseButton={false}
+          onClick={closeOnLink}
+          className="gap-5 overflow-y-auto bg-sidebar px-3 py-1.5 text-sidebar-foreground"
+        >
+          <SheetTitle className="sr-only">Menu</SheetTitle>
+          <div className="flex items-center justify-between">
+            <Brand collapsed={false} />
+            <SheetClose aria-label="Fechar menu" className={MOBILE_ICON_BUTTON}>
+              <X className="size-5" aria-hidden />
+            </SheetClose>
+          </div>
+          <SidebarBody profile={profile} recentApps={recentApps} collapsed={false} />
+        </SheetContent>
+      </Sheet>
+      <Brand collapsed={false} />
+    </header>
+  );
+}
+
+type SidebarBodyProps = Required<SidebarProps> & { collapsed: boolean };
+
+/** O que a sidebar do computador e a gaveta do celular têm em comum. */
+function SidebarBody({ profile, recentApps, collapsed }: SidebarBodyProps) {
+  return (
+    <>
       <NavSection title="Principal" items={NAV_ITEMS} collapsed={collapsed}>
         <HelpDialog
           trigger={
@@ -79,15 +151,7 @@ export default function Sidebar({ profile, recentApps = [] }: SidebarProps) {
         <RecentApps apps={recentApps} collapsed={collapsed} />
       )}
       <UserCard profile={profile} collapsed={collapsed} />
-
-      <ResizeHandle onResize={(x) => setWidth(widthFromPointer(x))} />
-      <CollapseButton
-        collapsed={collapsed}
-        onToggle={() =>
-          setWidth(collapsed ? SIDEBAR_MAX_WIDTH : SIDEBAR_COLLAPSED_WIDTH)
-        }
-      />
-    </aside>
+    </>
   );
 }
 
@@ -141,7 +205,7 @@ function Brand({ collapsed }: { collapsed: boolean }) {
         />
       </div>
       {!collapsed && (
-        <span className="text-xl font-extrabold tracking-tight text-foreground">
+        <span className="text-lg font-extrabold tracking-tight text-foreground md:text-xl">
           SondoHub
         </span>
       )}
@@ -152,7 +216,7 @@ function Brand({ collapsed }: { collapsed: boolean }) {
 /** Mesmo visual para links e para o botão de Ajuda. */
 function navItemClass(collapsed: boolean, isActive = false) {
   return cn(
-    "flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[15px] text-ink-nav no-underline transition-colors hover:bg-accent hover:text-foreground",
+    "flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[15px] text-ink-nav max-md:min-h-11 max-md:text-sm no-underline transition-colors hover:bg-accent hover:text-foreground",
     collapsed && "justify-center px-0",
     isActive &&
       "bg-sidebar-accent font-semibold text-sidebar-accent-foreground hover:bg-sidebar-accent",
@@ -227,7 +291,7 @@ function RecentApps({ apps, collapsed }: RecentAppsProps) {
           onAuxClick={(event) => event.button === 1 && trackAppClick(app.slug)}
           title={collapsed ? app.name : undefined}
           className={cn(
-            "flex items-center gap-2.5 rounded-[10px] px-3 py-2 text-sm text-ink-nav no-underline transition-colors hover:bg-accent hover:text-foreground",
+            "flex items-center gap-2.5 rounded-[10px] px-3 py-2 text-sm text-ink-nav no-underline max-md:min-h-11 transition-colors hover:bg-accent hover:text-foreground",
             collapsed && "justify-center px-0",
           )}
         >

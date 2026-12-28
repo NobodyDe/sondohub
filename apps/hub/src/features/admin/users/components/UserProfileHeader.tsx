@@ -29,7 +29,7 @@ export default function UserProfileHeader({
         />
         <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-3xl font-extrabold tracking-tight">
+            <h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">
               {user.name}
             </h1>
             <span
@@ -41,7 +41,7 @@ export default function UserProfileHeader({
               {role.shortLabel}
             </span>
           </div>
-          <span className="text-[15px] text-muted-foreground">
+          <span className="text-sm break-words text-muted-foreground md:text-[15px]">
             {user.email}
           </span>
         </div>

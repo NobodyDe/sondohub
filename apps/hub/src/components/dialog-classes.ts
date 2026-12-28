@@ -17,4 +17,4 @@ export const DANGER_BUTTON =
   "inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-destructive px-5 text-sm font-bold text-white transition hover:brightness-110 disabled:pointer-events-none disabled:opacity-50";
 
 export const ICON_BUTTON =
-  "flex size-9 shrink-0 items-center justify-center rounded-[10px] text-ink-nav transition-colors hover:bg-hover-strong hover:text-foreground disabled:pointer-events-none disabled:opacity-40";
+  "flex size-11 shrink-0 items-center justify-center rounded-[10px] text-ink-nav transition-colors hover:bg-hover-strong hover:text-foreground disabled:pointer-events-none disabled:opacity-40 md:size-9";

@@ -26,7 +26,7 @@ type Step = (typeof STEPS)[number] | "done";
 const CODE_LENGTH = 6;
 const CODE_TTL_MS = 5 * 60 * 1000; // mesmo prazo que o backend dá ao código
 
-const inputClass = "h-11 rounded-[10px] px-3.5 text-[15px] md:text-[15px]";
+const inputClass = "h-11 rounded-[10px] px-3.5 text-base md:text-[15px]";
 const buttonClass = "h-11 rounded-[10px] text-[15px] font-semibold";
 
 /** Traduz o status da API na mensagem da etapa; o resto cai na genérica. */

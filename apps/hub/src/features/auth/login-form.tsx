@@ -18,7 +18,7 @@ import { loginSchema, type LoginInput } from "@sondohub/contracts";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ApiError, hubApi } from "@/lib/api";
 
-const inputClass = "h-11 rounded-[10px] px-3.5 text-[15px] md:text-[15px]";
+const inputClass = "h-11 rounded-[10px] px-3.5 text-base md:text-[15px]";
 
 type LoginFormProps = Omit<React.ComponentProps<"form">, "onSubmit"> & {
   /** Chamado depois do login: decide para onde o usuário segue. */

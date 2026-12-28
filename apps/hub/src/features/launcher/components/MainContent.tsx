@@ -43,7 +43,7 @@ export default function MainContent({ apps, query }: MainContentProps) {
         )
       }
     >
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3 md:gap-4">
         {visibleApps.map((app, index) => (
           <AppCard
             key={app.slug}
@@ -71,19 +71,19 @@ function AppCard({ app, index, canDrag }: AppCardProps) {
     <li
       ref={ref}
       className={cn(
-        "dash-card flex min-h-44 flex-col gap-4 border border-border p-5 transition hover:-translate-y-0.5 hover:border-line-hover",
+        "dash-card flex flex-col gap-3 border border-border p-4 md:min-h-44 md:gap-4 md:p-5 transition hover:-translate-y-0.5 hover:border-line-hover",
         isDragging && "opacity-60",
       )}
     >
       <div className="flex items-center gap-3.5">
-        <img src={app.iconUrl} alt="" className="size-13 rounded-[14px]" />
+        <img src={app.iconUrl} alt="" className="size-11 rounded-xl md:size-13 md:rounded-[14px]" />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           {/* O ::after estica o link pelo card inteiro; a estrela fica por cima (z-10). */}
           <a
             href={app.url}
             onClick={() => trackAppClick(app.slug)}
             onAuxClick={(event) => event.button === 1 && trackAppClick(app.slug)}
-            className="text-[17px] font-bold text-foreground no-underline outline-none after:absolute after:inset-0 after:rounded-[14px] focus-visible:after:ring-2 focus-visible:after:ring-ring"
+            className="text-base font-bold text-foreground md:text-[17px] no-underline outline-none after:absolute after:inset-0 after:rounded-[14px] focus-visible:after:ring-2 focus-visible:after:ring-ring"
           >
             {app.name}
           </a>
@@ -101,7 +101,7 @@ function AppCard({ app, index, canDrag }: AppCardProps) {
             ref={handleRef}
             type="button"
             aria-label={`Reordenar ${app.name}`}
-            className="relative z-10 flex size-9 shrink-0 cursor-grab items-center justify-center rounded-[10px] text-muted-foreground hover:bg-hover-strong"
+            className="relative z-10 flex size-11 shrink-0 md:size-9 cursor-grab items-center justify-center rounded-[10px] text-muted-foreground hover:bg-hover-strong"
           >
             <GripVertical className="size-[18px]" aria-hidden />
           </button>
@@ -141,7 +141,7 @@ function FavoriteButton({
       aria-label={
         isFavorite ? `Remover ${appName} dos favoritos` : `Favoritar ${appName}`
       }
-      className="group relative z-10 flex size-9 shrink-0 items-center justify-center rounded-[10px] outline-none transition-colors hover:bg-hover-strong focus-visible:ring-2 focus-visible:ring-ring"
+      className="group relative z-10 flex size-11 shrink-0 md:size-9 items-center justify-center rounded-[10px] outline-none transition-colors hover:bg-hover-strong focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Star
         strokeWidth={1.8}

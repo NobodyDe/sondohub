@@ -57,7 +57,7 @@ export function DashboardPage() {
     <div className="mx-auto flex max-w-[1320px] flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-4xl font-extrabold tracking-tight">Painel</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight md:text-4xl">Painel</h1>
           <p className="text-[15px] text-muted-foreground">Como a equipe está usando o SondoHub</p>
         </div>
         <SegmentedControl label="Período" options={PERIODS} value={period} onChange={setPeriod} />

@@ -10,8 +10,8 @@ export default function Header({ query, onQueryChange }: HeaderProps) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-5">
       <div className="flex flex-col gap-2">
-        <h1 className="text-4xl font-extrabold tracking-tight">Aplicativos</h1>
-        <p className="text-[15px] text-muted-foreground">
+        <h1 className="text-2xl font-extrabold tracking-tight md:text-4xl">Aplicativos</h1>
+        <p className="text-sm text-muted-foreground md:text-[15px]">
           Um único login para todas as soluções Sondotecnica.
         </p>
       </div>

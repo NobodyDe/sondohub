@@ -26,7 +26,7 @@ export function ApiKeysPage() {
   return (
     <div className="flex min-h-svh flex-col md:flex-row">
       <Sidebar profile={me.data} />
-      <main className="min-w-0 flex-1 px-6 pt-10 pb-16 md:px-12">
+      <main className="min-w-0 flex-1 px-4 pt-6 pb-24 md:px-12 md:pt-10 md:pb-16">
         <ApiKeysContent profile={me.data} />
       </main>
     </div>
@@ -64,7 +64,7 @@ function ApiKeysContent({ profile }: { profile: HubProfile }) {
 
       <header className="flex flex-wrap items-end justify-between gap-5">
         <div className="flex max-w-[640px] flex-col gap-2">
-          <h1 className="flex items-center gap-3 text-4xl font-extrabold tracking-tight">
+          <h1 className="flex items-center gap-3 text-2xl font-extrabold tracking-tight md:text-4xl">
             Chaves de API
             {keys.data && (
               <span className="rounded-full bg-card px-2.5 py-0.5 text-sm font-bold text-ink-body">
@@ -153,7 +153,7 @@ function Toolbar({ filter, onFilterChange, query, onQueryChange }: ToolbarProps)
             aria-pressed={filter === id}
             onClick={() => onFilterChange(id)}
             className={cn(
-              "h-9 rounded-full border border-input px-4 text-sm font-semibold text-ink-nav transition-colors hover:border-line-hover",
+              "relative h-9 rounded-full border border-input px-3.5 md:px-4 text-sm font-semibold text-ink-nav transition-colors hover:border-line-hover max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-1",
               filter === id && "border-primary bg-primary text-primary-foreground hover:border-primary",
             )}
           >
