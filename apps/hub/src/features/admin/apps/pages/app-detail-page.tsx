@@ -45,7 +45,7 @@ export function AppDetailPage() {
             className="size-[72px] rounded-[18px] text-2xl"
           />
           <div className="flex min-w-0 flex-col gap-1.5">
-            <h1 className="text-3xl font-extrabold tracking-tight">
+            <h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">
               {app.name}
             </h1>
             <span className="text-[15px] text-muted-foreground">

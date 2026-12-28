@@ -58,7 +58,7 @@ export function UsersListPage() {
     <div className="mx-auto flex max-w-[1240px] flex-col gap-7">
       <header className="flex flex-wrap items-end justify-between gap-5">
         <div className="flex flex-col gap-2">
-          <h1 className="text-4xl font-extrabold tracking-tight">Usuários</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight md:text-4xl">Usuários</h1>
           {isSummaryPending ? (
             <div
               className="flex h-[22.5px] items-center"

@@ -43,7 +43,7 @@ export function DocsSearchDialog({
             <Command.Input
               autoFocus
               placeholder="Buscar guias, rotas, SSO, MCP federado, SDK..."
-              className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+              className="w-full bg-transparent text-base text-foreground outline-none md:text-sm placeholder:text-muted-foreground"
             />
             <button
               type="button"

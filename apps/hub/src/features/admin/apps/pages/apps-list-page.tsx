@@ -16,7 +16,7 @@ export function AppsListPage() {
     <div className="mx-auto flex max-w-[1240px] flex-col gap-7">
       <header className="flex flex-wrap items-end justify-between gap-5">
         <div className="flex flex-col gap-2">
-          <h1 className="text-4xl font-extrabold tracking-tight">
+          <h1 className="text-2xl font-extrabold tracking-tight md:text-4xl">
             Catálogo de aplicativos
           </h1>
           {isPending ? (

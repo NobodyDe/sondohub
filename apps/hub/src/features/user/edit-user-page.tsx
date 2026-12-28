@@ -31,7 +31,7 @@ export function EditUserPage() {
   return (
     <div className="flex min-h-svh flex-col md:flex-row">
       <Sidebar profile={profile} />
-      <main className="min-w-0 flex-1 px-6 pt-10 pb-16 md:px-12">
+      <main className="min-w-0 flex-1 px-4 pt-6 pb-24 md:px-12 md:pt-10 md:pb-16">
         <div className="mx-auto flex max-w-[860px] flex-col gap-8">
           <BackLink to="/" label="Aplicativos" />
           <ProfileHeader profile={profile} />

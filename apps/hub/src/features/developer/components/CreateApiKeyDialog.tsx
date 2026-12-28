@@ -219,7 +219,7 @@ function FormStep({ create, owner, existingNames, onBack, onCreated }: FormStepP
         <div className="relative">
           <select
             id="api-key-expiry"
-            className="h-11 w-full appearance-none rounded-[10px] border border-input bg-background pr-10 pl-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+            className="h-11 w-full appearance-none rounded-[10px] border border-input bg-background pr-10 pl-3 text-base outline-none md:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
             {...form.register("expiry")}
           >
             {EXPIRY_OPTIONS.map(({ days, label }) => (

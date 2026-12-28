@@ -14,15 +14,15 @@ export default function ApiKeysTable({ keys, selectedId, onSelect, ...actions }:
   return (
     // relative: prende os textos sr-only (absolutos) dentro da rolagem; sem isso a página inteira ganha barra horizontal.
     <div className="relative overflow-x-auto rounded-2xl border border-line-subtle bg-sidebar">
-      <table className="w-full min-w-[760px] border-collapse text-left">
+      <table className="w-full border-collapse text-left max-md:table-fixed md:min-w-[760px]">
         <thead>
           <tr className="border-b border-line-divider text-xs font-bold tracking-wider whitespace-nowrap text-ink-label uppercase">
-            <th className="px-5 py-3.5 font-bold">Chave</th>
-            <th className="px-5 py-3.5 font-bold">Status</th>
-            <th className="px-5 py-3.5 font-bold">Expira</th>
-            <th className="px-5 py-3.5 font-bold">Último uso</th>
-            <th className="px-5 py-3.5 font-bold">Criada em</th>
-            <th className="w-14 px-5 py-3.5">
+            <th className="px-3 py-3 md:px-5 md:py-3.5 font-bold">Chave</th>
+            <th className="px-3 py-3 md:px-5 md:py-3.5 font-bold max-md:w-24">Status</th>
+            <th className="px-3 py-3 md:px-5 md:py-3.5 font-bold max-md:hidden">Expira</th>
+            <th className="px-3 py-3 md:px-5 md:py-3.5 font-bold max-md:hidden">Último uso</th>
+            <th className="px-3 py-3 md:px-5 md:py-3.5 font-bold max-md:hidden">Criada em</th>
+            <th className="w-14 px-3 py-3 md:px-5 md:py-3.5">
               <span className="sr-only">Ações</span>
             </th>
           </tr>
@@ -60,7 +60,7 @@ function ApiKeyRow({ apiKey, selected, onSelect, ...actions }: ApiKeyRowProps) {
         status !== "active" && "text-muted-foreground",
       )}
     >
-      <td className="px-5 py-3.5">
+      <td className="px-3 py-3 md:px-5 md:py-3.5">
         <div className="flex min-w-0 flex-col gap-1">
           {/* O ::after estica o botão pela linha inteira: clicar em qualquer ponto abre os detalhes. */}
           <button
@@ -75,14 +75,14 @@ function ApiKeyRow({ apiKey, selected, onSelect, ...actions }: ApiKeyRowProps) {
           <span className="font-mono text-[12.5px] text-muted-foreground">{apiKey.hint}</span>
         </div>
       </td>
-      <td className="px-5 py-3.5">
+      <td className="px-3 py-3 md:px-5 md:py-3.5">
         <ApiKeyStatus status={status} />
       </td>
-      <td className="px-5 py-3.5 text-[13px] whitespace-nowrap text-ink-body">{formatExpiry(apiKey.expiresAt)}</td>
-      <td className="px-5 py-3.5 text-[13px] whitespace-nowrap text-ink-body">
+      <td className="px-3 py-3 md:px-5 md:py-3.5 text-[13px] whitespace-nowrap text-ink-body max-md:hidden">{formatExpiry(apiKey.expiresAt)}</td>
+      <td className="px-3 py-3 md:px-5 md:py-3.5 text-[13px] whitespace-nowrap text-ink-body max-md:hidden">
         {apiKey.lastUsedAt ? formatDate(apiKey.lastUsedAt) : <span aria-label="Nunca usada">—</span>}
       </td>
-      <td className="px-5 py-3.5 text-[13px] whitespace-nowrap text-ink-body">{formatDate(apiKey.createdAt)}</td>
+      <td className="px-3 py-3 md:px-5 md:py-3.5 text-[13px] whitespace-nowrap text-ink-body max-md:hidden">{formatDate(apiKey.createdAt)}</td>
       {/* z-10 deixa o menu por cima do link esticado da linha */}
       <td className="relative z-10 px-3 py-2 text-right">
         <ApiKeyActions apiKey={apiKey} {...actions} />

@@ -22,7 +22,7 @@ export default function UsersToolbar({ filter, onFilterChange, query, onQueryCha
             aria-pressed={filter === id}
             onClick={() => onFilterChange(id)}
             className={cn(
-              "h-9 rounded-full border border-input px-4 text-sm font-semibold text-ink-nav transition-colors hover:border-line-hover",
+              "relative h-9 rounded-full border border-input px-3.5 md:px-4 text-sm font-semibold text-ink-nav transition-colors hover:border-line-hover max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-1",
               filter === id && "border-primary bg-primary text-primary-foreground hover:border-primary",
             )}
           >

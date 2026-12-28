@@ -32,7 +32,7 @@ export default function UsersPagination({
           disabled={disabled}
           // As opções só têm valores de USER_PAGE_SIZES, então a conversão é segura.
           onChange={(event) => onPageSizeChange(Number(event.target.value) as UserPageSize)}
-          className="h-9 rounded-[10px] border border-input bg-card px-2.5 font-semibold text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          className="h-11 rounded-[10px] border border-input bg-card px-2.5 text-base font-semibold text-foreground md:h-9 md:text-sm disabled:cursor-not-allowed disabled:opacity-50"
         >
           {USER_PAGE_SIZES.map((size) => (
             <option key={size} value={size}>
@@ -47,6 +47,7 @@ export default function UsersPagination({
         <Button
           variant="outline"
           size="icon-lg"
+          className="max-md:size-11"
           aria-label="Página anterior"
           disabled={disabled || !hasPrevious}
           onClick={onPrevious}
@@ -56,6 +57,7 @@ export default function UsersPagination({
         <Button
           variant="outline"
           size="icon-lg"
+          className="max-md:size-11"
           aria-label="Próxima página"
           disabled={disabled || !hasNext}
           onClick={onNext}

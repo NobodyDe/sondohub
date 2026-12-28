@@ -6,3 +6,5 @@ coverage
 .DS_Store
 docs*.tsbuildinfo
 .env.bak-*
+test-results
+playwright-report

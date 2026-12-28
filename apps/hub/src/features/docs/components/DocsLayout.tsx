@@ -47,7 +47,7 @@ export function DocsLayout() {
         {/* Topbar fixa */}
         <header className="sticky top-0 z-40 flex h-14 w-full shrink-0 items-center justify-between gap-3 border-b border-border bg-background/90 px-4 backdrop-blur-md">
           <div className="flex items-center gap-2.5">
-            <SidebarTrigger className="-ml-1" aria-label="Alternar menu lateral" />
+            <SidebarTrigger className="-ml-1 max-md:size-11" aria-label="Alternar menu lateral" />
             <Link
               to="/docs/visao-geral"
               className="flex items-center gap-2 text-foreground no-underline hover:text-foreground"
@@ -69,11 +69,11 @@ export function DocsLayout() {
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="flex h-8 w-44 items-center justify-between gap-2 rounded-lg border border-border bg-sunken px-2.5 text-xs text-muted-foreground transition hover:border-line-hover hover:text-foreground sm:w-64"
+              className="flex size-11 items-center justify-center gap-2 rounded-lg border border-border bg-sunken px-2.5 text-xs text-muted-foreground transition hover:border-line-hover hover:text-foreground sm:h-8 sm:w-64 sm:justify-between"
             >
               <span className="inline-flex items-center gap-2 truncate">
                 <Search className="size-3.5 shrink-0" />
-                <span className="truncate">Buscar na doc…</span>
+                <span className="truncate max-sm:sr-only">Buscar na doc…</span>
               </span>
               <kbd className="hidden rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline-block">
                 Ctrl K
@@ -93,6 +93,7 @@ export function DocsLayout() {
             <Button
               variant="ghost"
               size="icon-sm"
+              className="max-md:size-11"
               onClick={toggleTheme}
               aria-label={theme === "dark" ? "Mudar para modo claro" : "Mudar para modo escuro"}
             >

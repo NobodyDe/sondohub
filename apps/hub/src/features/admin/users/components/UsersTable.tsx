@@ -29,14 +29,14 @@ export default function UsersTable({
 }: UsersTableProps) {
   return (
     <div className="overflow-x-auto rounded-2xl border border-line-subtle bg-sidebar">
-      <table className="w-full min-w-[680px] border-collapse text-left">
+      <table className="w-full border-collapse text-left max-md:table-fixed md:min-w-[680px]">
         <thead>
           <tr className="border-b border-line-divider text-xs font-bold tracking-wider text-ink-label uppercase">
-            <th className="px-5 py-3.5 font-bold">Usuário</th>
-            <th className="px-5 py-3.5 font-bold">Cargo</th>
-            <th className="px-5 py-3.5 font-bold">Aplicativos</th>
-            <th className="px-5 py-3.5 font-bold">Status</th>
-            <th className="w-12 px-5 py-3.5">
+            <th className="px-3 py-3 md:px-5 md:py-3.5 font-bold">Usuário</th>
+            <th className="px-3 py-3 md:px-5 md:py-3.5 font-bold max-md:hidden">Cargo</th>
+            <th className="px-3 py-3 md:px-5 md:py-3.5 font-bold max-md:hidden">Aplicativos</th>
+            <th className="px-3 py-3 md:px-5 md:py-3.5 font-bold max-md:w-24">Status</th>
+            <th className="w-11 px-3 py-3 md:w-12 md:px-5 md:py-3.5">
               <span className="sr-only">Abrir</span>
             </th>
           </tr>
@@ -67,7 +67,7 @@ function UserRow({ user }: { user: AdminUser }) {
 
   return (
     <tr className="relative border-b border-line-divider/60 transition-colors last:border-b-0 hover:bg-card">
-      <td className="px-5 py-3.5">
+      <td className="px-3 py-3 md:px-5 md:py-3.5">
         <div className="flex items-center gap-3">
           <UserAvatar name={user.name} url={user.avatarUrl} className="size-9 text-[13px]" />
           <div className="flex min-w-0 flex-col gap-0.5">
@@ -82,19 +82,19 @@ function UserRow({ user }: { user: AdminUser }) {
           </div>
         </div>
       </td>
-      <td className="px-5 py-3.5">
+      <td className="px-3 py-3 md:px-5 md:py-3.5 max-md:hidden">
         <span className={cn("rounded-full px-2.5 py-1 text-xs font-bold", role.badgeClassName)}>{role.shortLabel}</span>
       </td>
-      <td className="px-5 py-3.5">
+      <td className="px-3 py-3 md:px-5 md:py-3.5 max-md:hidden">
         <AppsSummary apps={user.apps} />
       </td>
-      <td className="px-5 py-3.5">
+      <td className="px-3 py-3 md:px-5 md:py-3.5">
         <span className="flex items-center gap-2 text-[13px] text-ink-body">
           <span className={cn("size-2 rounded-full", user.isActive ? "bg-online" : "bg-ink-placeholder")} aria-hidden />
           {user.isActive ? "Ativo" : "Inativo"}
         </span>
       </td>
-      <td className="px-5 py-3.5 text-ink-placeholder">
+      <td className="px-3 py-3 md:px-5 md:py-3.5 text-ink-placeholder">
         <ChevronRight className="size-[18px]" aria-hidden />
       </td>
     </tr>
@@ -131,7 +131,7 @@ function UserRowSkeleton({ index }: { index: number }) {
 
   return (
     <tr className="border-b border-line-divider/60 last:border-b-0">
-      <td className="px-5 py-3.5">
+      <td className="px-3 py-3 md:px-5 md:py-3.5">
         <div className="flex items-center gap-3">
           <Skeleton className="size-9 shrink-0 rounded-full" />
           <div className="flex min-w-0 flex-col gap-0.5">
@@ -144,10 +144,10 @@ function UserRowSkeleton({ index }: { index: number }) {
           </div>
         </div>
       </td>
-      <td className="px-5 py-3.5">
+      <td className="px-3 py-3 md:px-5 md:py-3.5 max-md:hidden">
         <Skeleton className={cn("h-6 rounded-full", ROLE_WIDTHS[index % ROLE_WIDTHS.length])} />
       </td>
-      <td className="px-5 py-3.5">
+      <td className="px-3 py-3 md:px-5 md:py-3.5 max-md:hidden">
         <div className="flex items-center gap-2.5">
           <div className="flex">
             {Array.from({ length: iconCount }, (_, iconIndex) => (
@@ -160,13 +160,13 @@ function UserRowSkeleton({ index }: { index: number }) {
           <Skeleton className="ml-1.5 h-3.5 w-12" />
         </div>
       </td>
-      <td className="px-5 py-3.5">
+      <td className="px-3 py-3 md:px-5 md:py-3.5">
         <div className="flex items-center gap-2">
           <Skeleton className="size-2 rounded-full" />
           <Skeleton className="h-3.5 w-11" />
         </div>
       </td>
-      <td className="px-5 py-3.5">
+      <td className="px-3 py-3 md:px-5 md:py-3.5">
         <Skeleton className="size-[18px] rounded" />
       </td>
     </tr>

@@ -70,8 +70,8 @@ export function LauncherPage() {
     <div className="flex min-h-svh flex-col md:flex-row">
       <Sidebar profile={me.data} />
 
-      <main className="min-w-0 flex-1 px-6 pt-10 pb-16 md:px-12">
-        <div className="mx-auto flex max-w-[1180px] flex-col gap-8">
+      <main className="min-w-0 flex-1 px-4 pt-6 pb-24 md:px-12 md:pt-10 md:pb-16">
+        <div className="mx-auto flex max-w-[1180px] flex-col gap-5 md:gap-8">
           <Header query={query} onQueryChange={setQuery} />
 
           {apps.isPending && <AppsGridSkeleton />}

@@ -60,7 +60,7 @@ export default function AppForm({
     <form
       onSubmit={form.handleSubmit(submit)}
       noValidate
-      className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]"
+      className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px]"
     >
       <div className="flex flex-col gap-8">
         <section aria-labelledby="data-title" className="flex flex-col gap-3.5">
